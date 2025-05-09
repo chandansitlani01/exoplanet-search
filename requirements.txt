@@ -5,4 +5,7 @@ python-dotenv
 numpy
 matplotlib
 eventlet
-flask_login
+Flask-Login
+Flask-SQLAlchemy
+Flask-WTF
+itsdangerous
