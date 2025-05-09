@@ -1,0 +1,583 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row">
+    <div class="col s12">
+        <div class="card">
+            <div class="card-content">
+                <span class="card-title">Exoplanet Search Parameters</span>
+                
+                {% if error %}
+                <div class="error-message">
+                    {{ error }}
+                </div>
+                {% endif %}
+
+                <form method="POST" action="/" id="searchForm">
+                    <div class="row">
+                        <div class="input-field col s12 m6">
+                            <input id="planet_id" name="planet_id" type="text" required value="TIC 19028197">
+                            <label for="planet_id">Planet ID</label>
+                        </div>
+                        <div class="input-field col s12 m6">
+                            <input id="sector" name="sector" type="number" value="71">
+                            <label for="sector">Sector (Optional)</label>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="input-field col s12 m6">
+                            <input id="author" name="author" type="text" required value="TESS-SPOC">
+                            <label for="author">Author</label>
+                        </div>
+                        <div class="input-field col s12 m6">
+                            <input id="candidates" name="candidates" type="number" required value="3">
+                            <label for="candidates">Number of Candidates</label>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col s12">
+                            <h5>Tests to Run</h5>
+                            <div class="test-options">
+                                <label class="test-option">
+                                    <input type="checkbox" name="bg_flux" checked>
+                                    <span>Background Flux</span>
+                                </label>
+                                <label class="test-option">
+                                    <input type="checkbox" name="pixel_level_lc" checked>
+                                    <span>Pixel Level Light Curve</span>
+                                </label>
+                                <label class="test-option">
+                                    <input type="checkbox" name="odd_even_transit" checked>
+                                    <span>Odd-Even Transit</span>
+                                </label>
+                                <label class="test-option">
+                                    <input type="checkbox" name="centroid_motion">
+                                    <span>Centroid Motion</span>
+                                </label>
+                                <label class="test-option">
+                                    <input type="checkbox" name="in_out_transit" checked>
+                                    <span>In-Out Transit</span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col s12">
+                            <label class="filter-option">
+                                <input type="checkbox" name="show_false_positives" {% if show_false_positives %}checked{% endif %}>
+                                <span>Include False Positives in Results</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col s12">
+                            <button class="btn waves-effect waves-light blue darken-3" type="submit" id="searchButton">
+                                Search
+                                <i class="material-icons right">search</i>
+                            </button>
+                        </div>
+                    </div>
+                </form>
+
+                <div id="progress-container" style="display: none;">
+                    <div class="progress">
+                        <div class="indeterminate"></div>
+                    </div>
+                    <div id="progress-messages" class="progress-messages"></div>
+                </div>
+
+                {% if table %}
+                <div class="row results-section">
+                    <div class="col s12">
+                        <h5>Search Results for {{ planet_id }}</h5>
+                        <a href="/download/{{ output_path }}" class="btn waves-effect waves-light blue darken-3 download-btn">
+                            Download Results
+                            <i class="material-icons right">download</i>
+                        </a>
+                        <div class="table-container" style="overflow-x: auto;">
+                            {{ table | safe }}
+                        </div>
+
+                        {% if candidate_details %}
+                        <div class="candidate-details">
+                            <h5>Detailed Results</h5>
+                            <ul class="collapsible expandable">
+                                {% for candidate in candidate_details %}
+                                <li>
+                                    <div class="collapsible-header">
+                                        <i class="material-icons">expand_more</i>
+                                        Period: {{ "%.4f"|format(candidate.period) }} days | 
+                                        Epoch: {{ "%.4f"|format(candidate.epoch_time) }} | 
+                                        {% if candidate.is_fp %}
+                                        <span class="new badge red" data-badge-caption="False Positive"></span>
+                                        {% else %}
+                                        <span class="new badge green" data-badge-caption="Candidate"></span>
+                                        {% endif %}
+                                    </div>
+                                    <div class="collapsible-body">
+                                        <div class="row">
+                                            <div class="col s12">
+                                                <ul class="tabs">
+                                                    {% for test_name, test_data in candidate.test_results.items() %}
+                                                    <li class="tab">
+                                                        <a href="#tab_{{ loop.index }}_{{ test_name }}" class="{% if test_data.passed %}green-text{% else %}red-text{% endif %}">
+                                                            {{ test_name|replace('_', ' ')|title }}
+                                                        </a>
+                                                    </li>
+                                                    {% endfor %}
+                                                </ul>
+                                            </div>
+                                        </div>
+                                        {% for test_name, test_data in candidate.test_results.items() %}
+                                        <div id="tab_{{ loop.index }}_{{ test_name }}" class="col s12 tab-content">
+                                            {% if test_data.plot %}
+                                            <div class="plot-container">
+                                                <img src="/plot/{{ test_data.plot }}" alt="{{ test_name }} plot" class="responsive-img" onerror="this.onerror=null; console.log('Failed to load image:', this.src);">
+                                                <div class="plot-debug" style="display: none;">
+                                                    <p>Plot path: {{ test_data.plot }}</p>
+                                                </div>
+                                            </div>
+                                            {% else %}
+                                            <div class="plot-container">
+                                                <p class="red-text">No plot available for this test</p>
+                                            </div>
+                                            {% endif %}
+                                            <div class="test-status">
+                                                <p>
+                                                    Status: 
+                                                    {% if test_data.passed %}
+                                                    <span class="green-text">Passed</span>
+                                                    {% else %}
+                                                    <span class="red-text">Failed</span>
+                                                    {% endif %}
+                                                </p>
+                                                {% if test_data.explanation %}
+                                                <div class="test-explanation">
+                                                    <h6>Explanation:</h6>
+                                                    <p>{{ test_data.explanation }}</p>
+                                                </div>
+                                                {% endif %}
+                                            </div>
+                                        </div>
+                                        {% endfor %}
+                                    </div>
+                                </li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Initialize Materialize components
+        M.AutoInit();
+
+        // Initialize Socket.IO
+        const socket = io({
+            transports: ['websocket'],
+            upgrade: false,
+            reconnection: true,
+            reconnectionAttempts: Infinity,
+            reconnectionDelay: 1000,
+            reconnectionDelayMax: 5000,
+            timeout: 20000,
+            forceNew: true
+        });
+        
+        const progressContainer = document.getElementById('progress-container');
+        const progressMessages = document.getElementById('progress-messages');
+        const form = document.getElementById('searchForm');
+        const button = document.getElementById('searchButton');
+
+        // Socket.IO connection events
+        socket.on('connect', function() {
+            M.toast({html: 'Connected to server', classes: 'green'});
+        });
+
+        socket.on('disconnect', function(reason) {
+            M.toast({html: 'Disconnected from server: ' + reason, classes: 'red'});
+        });
+
+        socket.on('connect_error', function(error) {
+            M.toast({html: 'Connection error: ' + error, classes: 'red'});
+        });
+
+        socket.on('reconnect_attempt', function(attemptNumber) {
+            M.toast({html: 'Attempting to reconnect...', classes: 'orange'});
+        });
+
+        socket.on('reconnect', function(attemptNumber) {
+            M.toast({html: 'Reconnected to server', classes: 'green'});
+        });
+
+        socket.on('reconnect_error', function(error) {
+            M.toast({html: 'Reconnection error: ' + error, classes: 'red'});
+        });
+
+        socket.on('reconnect_failed', function() {
+            M.toast({html: 'Failed to reconnect to server', classes: 'red'});
+        });
+
+        // Handle form submission
+        form.addEventListener('submit', async function(event) {
+            event.preventDefault();
+            
+            if (!socket.connected) {
+                M.toast({html: 'Cannot start search - disconnected from server', classes: 'red'});
+                return;
+            }
+
+            try {
+                button.disabled = true;
+                button.innerHTML = 'Searching... <i class="material-icons right">hourglass_empty</i>';
+                progressContainer.style.display = 'block';
+                progressMessages.innerHTML = '';
+                
+                // Get form data
+                const formData = new FormData(this);
+                
+                // Submit form using fetch
+                const response = await fetch('/', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
+                const html = await response.text();
+                
+                // Update the table section if it exists in the response
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(html, 'text/html');
+                const newTable = doc.querySelector('.table-container');
+                const downloadLink = doc.querySelector('.download-btn');
+                
+                if (newTable) {
+                    const currentTable = document.querySelector('.table-container');
+                    if (currentTable) {
+                        currentTable.replaceWith(newTable);
+                        // Update download link
+                        const currentDownloadBtn = document.querySelector('.download-btn');
+                        if (currentDownloadBtn && downloadLink) {
+                            currentDownloadBtn.href = downloadLink.href;
+                        }
+                        // Update candidate details if they exist
+                        const candidateDetails = doc.querySelector('.candidate-details');
+                        if (candidateDetails) {
+                            const currentDetails = document.querySelector('.candidate-details');
+                            if (currentDetails) {
+                                currentDetails.replaceWith(candidateDetails);
+                            } else {
+                                const resultsDiv = document.querySelector('.results-section .col.s12');
+                                resultsDiv.appendChild(candidateDetails);
+                            }
+                            // Initialize Materialize components for new content
+                            const collapsible = document.querySelectorAll('.collapsible');
+                            M.Collapsible.init(collapsible, {
+                                accordion: false
+                            });
+                            const tabs = document.querySelectorAll('.tabs');
+                            M.Tabs.init(tabs, {
+                                swipeable: true,
+                                responsiveThreshold: Infinity
+                            });
+                        }
+                    } else {
+                        const resultsDiv = document.createElement('div');
+                        resultsDiv.className = 'row results-section';
+                        resultsDiv.innerHTML = `
+                            <div class="col s12">
+                                <h5>Search Results for ${formData.get('planet_id')}</h5>
+                                ${downloadLink ? downloadLink.outerHTML : ''}
+                                <div class="table-container" style="overflow-x: auto;">
+                                    ${newTable.innerHTML}
+                                </div>
+                                ${doc.querySelector('.candidate-details') ? doc.querySelector('.candidate-details').outerHTML : ''}
+                            </div>
+                        `;
+                        // Insert after progress container instead of form
+                        progressContainer.parentNode.insertBefore(resultsDiv, progressContainer.nextSibling);
+                        // Initialize Materialize components for new content
+                        const collapsible = document.querySelectorAll('.collapsible');
+                        M.Collapsible.init(collapsible, {
+                            accordion: false
+                        });
+                        const tabs = document.querySelectorAll('.tabs');
+                        M.Tabs.init(tabs, {
+                            swipeable: true,
+                            responsiveThreshold: Infinity
+                        });
+                    }
+                }
+            } catch (error) {
+                M.toast({html: 'Error submitting form: ' + error, classes: 'red'});
+                button.disabled = false;
+                button.innerHTML = 'Search <i class="material-icons right">search</i>';
+                progressContainer.style.display = 'none';
+            }
+        });
+
+        // Handle progress updates
+        socket.on('progress_update', function(data) {
+            console.log('Progress update received:', data); // Debug log
+            
+            // Mark previous messages as done
+            const previousMessages = progressMessages.querySelectorAll('.progress-message:not(.done)');
+            previousMessages.forEach(msg => {
+                msg.classList.add('done');
+                msg.classList.add('success');
+                const text = msg.textContent;
+                msg.textContent = text + ' ✓ Done';
+            });
+
+            // Add new message
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `progress-message ${data.status}`;
+            messageDiv.textContent = data.message;
+            progressMessages.appendChild(messageDiv);
+            progressMessages.scrollTop = progressMessages.scrollHeight;
+
+            if (data.status === 'success' || data.status === 'error') {
+                button.disabled = false;
+                button.innerHTML = 'Search <i class="material-icons right">search</i>';
+                // Hide progress bar but keep messages visible
+                const progressBar = progressContainer.querySelector('.progress');
+                if (progressBar) {
+                    progressBar.style.display = 'none';
+                }
+                if (data.status === 'error') {
+                    progressContainer.style.display = 'none';
+                }
+            }
+        });
+
+        // Initialize tabs
+        var tabs = document.querySelectorAll('.tabs');
+        M.Tabs.init(tabs, {
+            swipeable: true,
+            responsiveThreshold: Infinity
+        });
+        
+        // Initialize collapsible
+        var collapsible = document.querySelectorAll('.collapsible');
+        M.Collapsible.init(collapsible, {
+            accordion: false
+        });
+    });
+</script>
+
+<style>
+    .test-options {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1rem;
+        margin: 1rem 0;
+    }
+    .test-option {
+        margin-right: 1rem;
+        white-space: nowrap;
+    }
+    .progress {
+        margin-top: 1rem;
+    }
+    .table-container {
+        margin-top: 2rem;
+    }
+    .table-container table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+    .table-container th,
+    .table-container td {
+        padding: 12px;
+        text-align: left;
+        border-bottom: 1px solid #ddd;
+        white-space: nowrap;
+        line-height: 1.2;
+    }
+    .table-container tr {
+        height: 40px;
+    }
+    .table-container tr:hover {
+        background-color: #f5f5f5;
+    }
+    .table-container th {
+        background-color: #f8f9fa;
+        font-weight: bold;
+        position: sticky;
+        top: 0;
+        z-index: 1;
+    }
+    .download-btn {
+        margin-top: 1rem;
+        margin-bottom: 1rem;
+    }
+    .results-section {
+        margin-top: 2rem;
+        padding-top: 1rem;
+        border-top: 1px solid #e0e0e0;
+    }
+    .progress-messages {
+        max-height: 200px;
+        overflow-y: auto;
+        margin-top: 1rem;
+        padding: 1rem;
+        background: #f5f5f5;
+        border-radius: 4px;
+        margin-bottom: 1rem;
+    }
+    .progress-message {
+        margin: 0.5rem 0;
+        padding: 0.5rem;
+        border-radius: 4px;
+        transition: background-color 0.3s ease;
+    }
+    .progress-message.info {
+        background: #e3f2fd;
+        color: #0d47a1;
+    }
+    .progress-message.success {
+        background: #e8f5e9;
+        color: #1b5e20;
+    }
+    .progress-message.error {
+        background: #ffebee;
+        color: #b71c1c;
+    }
+    .progress-message.done {
+        background: #e8f5e9;
+        color: #1b5e20;
+        opacity: 0.8;
+    }
+    .candidate-details {
+        margin-top: 2rem;
+    }
+    .collapsible {
+        border: none;
+        box-shadow: 0 2px 2px 0 rgba(0,0,0,0.14), 0 3px 1px -2px rgba(0,0,0,0.12), 0 1px 5px 0 rgba(0,0,0,0.2);
+        margin: 0.5rem 0 1rem 0;
+    }
+    .collapsible-header {
+        background-color: #fff;
+        border-bottom: 1px solid #ddd;
+        padding: 1rem;
+        font-weight: 500;
+    }
+    .collapsible-body {
+        background-color: #fff;
+        border-bottom: 1px solid #ddd;
+        padding: 1rem;
+    }
+    .collapsible-header i {
+        margin-right: 1rem;
+    }
+    .plot-container {
+        margin: 1rem 0;
+        text-align: center;
+        background: #fff;
+        padding: 1rem;
+        border-radius: 4px;
+    }
+    .plot-container img {
+        max-width: 100%;
+        height: auto;
+        border-radius: 4px;
+        max-height: 400px;
+        object-fit: contain;
+    }
+    .test-status {
+        margin: 1rem 0;
+        padding: 1rem;
+        background: #f5f5f5;
+        border-radius: 4px;
+    }
+    .test-explanation {
+        margin-top: 1rem;
+        padding-top: 1rem;
+        border-top: 1px solid #ddd;
+    }
+    .test-explanation h6 {
+        margin: 0 0 0.5rem 0;
+        font-weight: 500;
+    }
+    .test-explanation p {
+        margin: 0;
+        color: rgba(0,0,0,0.7);
+        white-space: pre-wrap;
+    }
+    .tab-content {
+        padding: 1rem;
+        background: #fff;
+        border-radius: 0 0 4px 4px;
+        box-shadow: 0 2px 2px 0 rgba(0,0,0,0.14), 0 3px 1px -2px rgba(0,0,0,0.12), 0 1px 5px 0 rgba(0,0,0,0.2);
+        min-height : 1300px;
+        max-height: 2000px;
+        overflow-y: auto;
+        margin-bottom: 1rem;
+    }
+    .tabs {
+        background-color: #fff;
+        margin: 0;
+        border-radius: 4px 4px 0 0;
+        box-shadow: 0 2px 2px 0 rgba(0,0,0,0.14), 0 3px 1px -2px rgba(0,0,0,0.12), 0 1px 5px 0 rgba(0,0,0,0.2);
+    }
+    .tabs .tab {
+        text-transform: none;
+        height: 48px;
+        line-height: 48px;
+    }
+    .tabs .tab a {
+        color: rgba(0,0,0,0.7);
+        padding: 0 15px;
+    }
+    .tabs .tab a:hover {
+        color: #000;
+    }
+    .tabs .tab a.active {
+        color: #000;
+        font-weight: 500;
+    }
+    .tabs .indicator {
+        background-color: #000;
+    }
+    /* Custom scrollbar styling */
+    .tab-content::-webkit-scrollbar {
+        width: 8px;
+    }
+    .tab-content::-webkit-scrollbar-track {
+        background: #f1f1f1;
+        border-radius: 4px;
+    }
+    .tab-content::-webkit-scrollbar-thumb {
+        background: #888;
+        border-radius: 4px;
+    }
+    .tab-content::-webkit-scrollbar-thumb:hover {
+        background: #555;
+    }
+    .filter-option {
+        margin: 1rem 0;
+        display: block;
+    }
+    .filter-option span {
+        color: rgba(0,0,0,0.7);
+        font-size: 1rem;
+    }
+</style>
+{% endblock %} 
