@@ -66,10 +66,17 @@
 
                     <div class="row">
                         <div class="col s12">
-                            <label class="filter-option">
-                                <input type="checkbox" name="show_false_positives" {% if show_false_positives %}checked{% endif %}>
-                                <span>Include False Positives in Results</span>
-                            </label>
+                            <h5>Other Settings</h5>
+                            <div class="filter-options">
+                                <label class="filter-option">
+                                    <input type="checkbox" name="show_false_positives" {% if show_false_positives %}checked{% endif %}>
+                                    <span>Include False Positives in Results</span>
+                                </label>
+                                <label class="filter-option">
+                                    <input type="checkbox" name="show_duplicates" {% if show_duplicates %}checked{% endif %}>
+                                    <span>Show Duplicate Candidates</span>
+                                </label>
+                            </div>
                         </div>
                     </div>
 
@@ -112,6 +119,9 @@
                                         <i class="material-icons">expand_more</i>
                                         Period: {{ "%.4f"|format(candidate.period) }} days | 
                                         Epoch: {{ "%.4f"|format(candidate.epoch_time) }} | 
+                                        {% if candidate.duplicate %}
+                                        <span class="new badge yellow darken-2" data-badge-caption="Duplicate"></span>
+                                        {% endif %}
                                         {% if candidate.is_fp %}
                                         <span class="new badge red" data-badge-caption="False Positive"></span>
                                         {% else %}
@@ -122,9 +132,10 @@
                                         <div class="row">
                                             <div class="col s12">
                                                 <ul class="tabs">
+                                                    {% set outer_loop = loop %}
                                                     {% for test_name, test_data in candidate.test_results.items() %}
-                                                    <li class="tab">
-                                                        <a href="#tab_{{ loop.index }}_{{ test_name }}" class="{% if test_data.passed %}green-text{% else %}red-text{% endif %}">
+                                                    <li class="tab col s2">
+                                                        <a href="#tab_{{ outer_loop.index0 }}_{{ test_name }}" class="{% if test_data.passed %}green-text{% else %}red-text{% endif %}">
                                                             {{ test_name|replace('_', ' ')|title }}
                                                         </a>
                                                     </li>
@@ -132,38 +143,38 @@
                                                 </ul>
                                             </div>
                                         </div>
-                                        {% for test_name, test_data in candidate.test_results.items() %}
-                                        <div id="tab_{{ loop.index }}_{{ test_name }}" class="col s12 tab-content">
-                                            {% if test_data.plot %}
-                                            <div class="plot-container">
-                                                <img src="/plot/{{ test_data.plot }}" alt="{{ test_name }} plot" class="responsive-img" onerror="this.onerror=null; console.log('Failed to load image:', this.src);">
-                                                <div class="plot-debug" style="display: none;">
-                                                    <p>Plot path: {{ test_data.plot }}</p>
+                                        <div class="tabs-content">
+                                            {% set outer_loop = loop %}
+                                            {% for test_name, test_data in candidate.test_results.items() %}
+                                            <div id="tab_{{ outer_loop.index0 }}_{{ test_name }}" class="tab-panel">
+                                                {% if test_data.plot %}
+                                                <div class="plot-container">
+                                                    <img src="/plot/{{ test_data.plot }}" alt="{{ test_name }} plot" class="responsive-img" onerror="this.onerror=null; console.log('Failed to load image:', this.src);">
                                                 </div>
-                                            </div>
-                                            {% else %}
-                                            <div class="plot-container">
-                                                <p class="red-text">No plot available for this test</p>
-                                            </div>
-                                            {% endif %}
-                                            <div class="test-status">
-                                                <p>
-                                                    Status: 
-                                                    {% if test_data.passed %}
-                                                    <span class="green-text">Passed</span>
-                                                    {% else %}
-                                                    <span class="red-text">Failed</span>
-                                                    {% endif %}
-                                                </p>
-                                                {% if test_data.explanation %}
-                                                <div class="test-explanation">
-                                                    <h6>Explanation:</h6>
-                                                    <p>{{ test_data.explanation }}</p>
+                                                {% else %}
+                                                <div class="plot-container">
+                                                    <p class="red-text">No plot available for this test</p>
                                                 </div>
                                                 {% endif %}
+                                                <div class="test-status">
+                                                    <p>
+                                                        Status: 
+                                                        {% if test_data.passed %}
+                                                        <span class="green-text">Passed</span>
+                                                        {% else %}
+                                                        <span class="red-text">Failed</span>
+                                                        {% endif %}
+                                                    </p>
+                                                    {% if test_data.explanation %}
+                                                    <div class="test-explanation">
+                                                        <h6>Explanation:</h6>
+                                                        <p>{{ test_data.explanation }}</p>
+                                                    </div>
+                                                    {% endif %}
+                                                </div>
                                             </div>
+                                            {% endfor %}
                                         </div>
-                                        {% endfor %}
                                     </div>
                                 </li>
                                 {% endfor %}
@@ -367,17 +378,91 @@
             }
         });
 
-        // Initialize tabs
-        var tabs = document.querySelectorAll('.tabs');
-        M.Tabs.init(tabs, {
-            swipeable: true,
-            responsiveThreshold: Infinity
+        // Function to reinitialize tabs after content changes
+        function reinitializeTabs() {
+            const tabs = document.querySelectorAll('.tabs');
+            tabs.forEach(tab => {
+                const instance = M.Tabs.getInstance(tab);
+                if (instance) {
+                    instance.destroy();
+                }
+                M.Tabs.init(tab, {
+                    swipeable: true,
+                    responsiveThreshold: Infinity
+                });
+            });
+        }
+
+        // Reinitialize tabs when a collapsible is opened
+        document.addEventListener('DOMContentLoaded', function() {
+            const collapsibles = document.querySelectorAll('.collapsible');
+            collapsibles.forEach(collapsible => {
+                collapsible.addEventListener('expand', function() {
+                    setTimeout(reinitializeTabs, 100); // Small delay to ensure content is loaded
+                });
+            });
         });
-        
-        // Initialize collapsible
-        var collapsible = document.querySelectorAll('.collapsible');
-        M.Collapsible.init(collapsible, {
-            accordion: false
+
+        // Initialize tabs on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            reinitializeTabs();
+        });
+
+        // Initialize Materialize components
+        document.addEventListener('DOMContentLoaded', function() {
+            // Initialize collapsible
+            var collapsibles = document.querySelectorAll('.collapsible');
+            M.Collapsible.init(collapsibles, {
+                accordion: false,
+                onOpenStart: function(el) {
+                    setTimeout(() => {
+                        const tabs = el.querySelectorAll('.tabs');
+                        tabs.forEach(tab => {
+                            const instance = M.Tabs.init(tab, {});
+                            // Show first tab content
+                            const firstTab = tab.querySelector('.tab a');
+                            if (firstTab) {
+                                const targetId = firstTab.getAttribute('href').substring(1);
+                                const tabPanels = tab.closest('.collapsible-body').querySelectorAll('.tab-panel');
+                                tabPanels.forEach(panel => {
+                                    panel.style.display = 'none';
+                                });
+                                const targetPanel = document.getElementById(targetId);
+                                if (targetPanel) {
+                                    targetPanel.style.display = 'block';
+                                }
+                            }
+                        });
+                    }, 0);
+                }
+            });
+
+            // Handle tab clicks
+            document.addEventListener('click', function(e) {
+                if (e.target.closest('.tab a')) {
+                    e.preventDefault();
+                    const tabLink = e.target.closest('.tab a');
+                    const targetId = tabLink.getAttribute('href').substring(1);
+                    const tabsContainer = tabLink.closest('.tabs');
+                    const collapsibleBody = tabsContainer.closest('.collapsible-body');
+                    
+                    // Update active tab
+                    tabsContainer.querySelectorAll('.tab a').forEach(a => {
+                        a.classList.remove('active');
+                    });
+                    tabLink.classList.add('active');
+                    
+                    // Show selected panel
+                    const tabPanels = collapsibleBody.querySelectorAll('.tab-panel');
+                    tabPanels.forEach(panel => {
+                        panel.style.display = 'none';
+                    });
+                    const targetPanel = document.getElementById(targetId);
+                    if (targetPanel) {
+                        targetPanel.style.display = 'block';
+                    }
+                }
+            });
         });
     });
 </script>
@@ -391,6 +476,16 @@
     }
     .test-option {
         margin-right: 1rem;
+        white-space: nowrap;
+    }
+    .filter-options {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2rem;
+        margin: 1rem 0;
+    }
+    .filter-option {
+        margin: 0;
         white-space: nowrap;
     }
     .progress {
@@ -480,9 +575,8 @@
         font-weight: 500;
     }
     .collapsible-body {
-        background-color: #fff;
-        border-bottom: 1px solid #ddd;
         padding: 1rem;
+        background: #fff;
     }
     .collapsible-header i {
         margin-right: 1rem;
@@ -521,37 +615,35 @@
         color: rgba(0,0,0,0.7);
         white-space: pre-wrap;
     }
-    .tab-content {
+    .tabs-content {
+        position: relative;
+        width: 100%;
+    }
+    .tab-panel {
         padding: 1rem;
         background: #fff;
         border-radius: 0 0 4px 4px;
         box-shadow: 0 2px 2px 0 rgba(0,0,0,0.14), 0 3px 1px -2px rgba(0,0,0,0.12), 0 1px 5px 0 rgba(0,0,0,0.2);
-        min-height : 1300px;
-        max-height: 2000px;
+        height: 800px;
         overflow-y: auto;
         margin-bottom: 1rem;
+        display: none;
+    }
+    .tab-panel.active {
+        display: block;
     }
     .tabs {
         background-color: #fff;
-        margin: 0;
-        border-radius: 4px 4px 0 0;
-        box-shadow: 0 2px 2px 0 rgba(0,0,0,0.14), 0 3px 1px -2px rgba(0,0,0,0.12), 0 1px 5px 0 rgba(0,0,0,0.2);
-    }
-    .tabs .tab {
-        text-transform: none;
-        height: 48px;
-        line-height: 48px;
+        margin-bottom: 1rem;
     }
     .tabs .tab a {
         color: rgba(0,0,0,0.7);
-        padding: 0 15px;
+        padding: 0 12px;
     }
-    .tabs .tab a:hover {
-        color: #000;
-    }
+    .tabs .tab a:hover,
     .tabs .tab a.active {
         color: #000;
-        font-weight: 500;
+        background-color: rgba(0,0,0,0.05);
     }
     .tabs .indicator {
         background-color: #000;
@@ -570,14 +662,6 @@
     }
     .tab-content::-webkit-scrollbar-thumb:hover {
         background: #555;
-    }
-    .filter-option {
-        margin: 1rem 0;
-        display: block;
-    }
-    .filter-option span {
-        color: rgba(0,0,0,0.7);
-        font-size: 1rem;
     }
 </style>
 {% endblock %} 

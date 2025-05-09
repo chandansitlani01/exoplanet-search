@@ -24,7 +24,7 @@ socketio = SocketIO(app,
                    ping_interval=25,
                    max_http_buffer_size=1e8,
                    logger=True,
-                   engineio_logger=True)
+                   engineio_logger=True)    
 load_dotenv()
 
 def emit_progress(message, status='info'):
@@ -119,7 +119,7 @@ def run_exoplanet_search(planet_id, author, sector, candidates, tests_to_run):
 
         # Prepare candidate details for display
         candidate_details = []
-        for _, row in final_candidates.iterrows():
+        for _, row in df.iterrows():  # Changed from final_candidates to df to include all candidates
             try:
                 candidate = row.to_dict()
                 candidate_dir = candidate.get('candidate_dir', '')
@@ -183,6 +183,7 @@ def index():
         author = request.form.get('author')
         candidates = int(request.form.get('candidates'))
         show_false_positives = request.form.get('show_false_positives') == 'on'
+        show_duplicates = request.form.get('show_duplicates') == 'on'
         
         # Get test options
         tests_to_run = {
@@ -208,6 +209,13 @@ def index():
             if candidate_details:
                 candidate_details = [c for c in candidate_details if not c.get('is_fp')]
         
+        # Filter out duplicates if requested
+        if not show_duplicates:
+            print("Filtering Duplicates", request.form.get("show_duplicates"))
+            result_df = result_df[result_df['duplicate'] == 0]
+            if candidate_details:
+                candidate_details = [c for c in candidate_details if not c.get('duplicate')]
+        
         # Remove unnecessary columns
         columns_to_drop = ['data_dir', 'mission_dir', 'candidate_dir', 'Unnamed: 0']
         result_df = result_df.drop(columns=[col for col in columns_to_drop if col in result_df.columns])
@@ -225,7 +233,8 @@ def index():
                             planet_id=planet_id,
                             output_path=output_path,
                             candidate_details=candidate_details,
-                            show_false_positives=show_false_positives)
+                            show_false_positives=show_false_positives,
+                            show_duplicates=show_duplicates)
     
     return render_template('index.html')
 
