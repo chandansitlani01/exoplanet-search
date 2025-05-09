@@ -399,4 +399,4 @@ def load_user(user_id):
     return User.query.get(int(user_id))
 
 if __name__ == '__main__':
-    socketio.run(app, debug=True, host='0.0.0.0', port=os.getenv("PORT",5000))
+    socketio.run(app, debug=os.getenv("DEBUG", True), host='0.0.0.0', port=os.getenv("PORT",5000))
