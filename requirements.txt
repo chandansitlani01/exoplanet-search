@@ -1,6 +1,7 @@
 flask
 flask-socketio
 pandas
+openai
 python-dotenv
 numpy
 matplotlib
@@ -9,3 +10,5 @@ Flask-Login
 Flask-SQLAlchemy
 Flask-WTF
 itsdangerous
+lightkurve
+astropy
