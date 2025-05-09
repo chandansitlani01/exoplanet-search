@@ -90,35 +90,44 @@ class FalsePositiveChecker():
         else:
             data = [d for d in self.all_data if d["score"] >= 7]
 
+        if not data:
+            print("Warning: No valid data to plot")
+            return []
+
         mission_tpf = {}
         
         for d in data:
-            lc = pd.read_csv(d["data_dir"] + "/" + d["mission"] + "/lc.csv")
-            data_json = f"{d["data_dir"]}/{d["mission"]}/data.json"
-            if d["mission"] in mission_tpf.keys():
-                tpf = mission_tpf[d["mission"]]
-                logging.info(f"using cached tpf for {d["mission"]}")
-            else:
-                with open(data_json, "r") as f:
-                    mission_data = json.load(f)
-                    logging.info("Downloading TPF Data")
-                    search_result_tpf = lk.search_targetpixelfile(mission_data["id"], author=mission_data["author"], sector=mission_data["sector"])
-                    logging.info(f"Found {len(search_result_tpf)} points")
-                    tpf_data = search_result_tpf[np.where(search_result_tpf.table["year"] == mission_data["year"])]
-                    logging.info(f"Points after filtering : {len(tpf_data)}")
-                    tpf = tpf_data.download()
-                    mission_tpf[d["mission"]] = tpf
-            o = plot_fp_curves(lc, tpf, d["epoch_time"], d["period"], d["period"] * 0.6, d["candidate_dir"])
+            try:
+                lc = pd.read_csv(d["data_dir"] + "/" + d["mission"] + "/lc.csv")
+                data_json = f"{d["data_dir"]}/{d["mission"]}/data.json"
+                if d["mission"] in mission_tpf.keys():
+                    tpf = mission_tpf[d["mission"]]
+                    logging.info(f"using cached tpf for {d["mission"]}")
+                else:
+                    with open(data_json, "r") as f:
+                        mission_data = json.load(f)
+                        logging.info("Downloading TPF Data")
+                        search_result_tpf = lk.search_targetpixelfile(mission_data["id"], author=mission_data["author"], sector=mission_data["sector"])
+                        logging.info(f"Found {len(search_result_tpf)} points")
+                        tpf_data = search_result_tpf[np.where(search_result_tpf.table["year"] == mission_data["year"])]
+                        logging.info(f"Points after filtering : {len(tpf_data)}")
+                        tpf = tpf_data.download()
+                        mission_tpf[d["mission"]] = tpf
+                o = plot_fp_curves(lc, tpf, d["epoch_time"], d["period"], d["period"] * 0.6, d["candidate_dir"])
+            except Exception as e:
+                logging.info(f"Error in plotting fp curves for {d["candidate"]}")
+                d["score"] = -1
+                continue
         
         return data
     
     def check_background_flux(self, image_path):
-        prompt = "Check the image and tell weather there is a spike or dip in it at time corresponding to the vertical line\n do not check dips or spikes away from the line\n always return the result in following json loadable format\n {\"explanation\" : <your_explanation>, \"dip_or_spike_at_epoch_time\" : <True or False according to if there is a dip or spike at time corresponding to the vertical line>, \"score\" : <score of dip or spike give 10 if it is clear and significant 0 if there is no dip or spike at time corresponding to vertical line>}"
+        prompt = "Check the image and tell weather there is a spike or dip in it at time corresponding to the vertical line there should be a clear dip or a spike missing data is not nexessaryly a dip or a spike\n do not check dips or spikes away from the line\n always return the result in following json loadable format\n {\"explanation\" : <your_explanation>, \"dip_or_spike_at_epoch_time\" : <True or False according to if there is a dip or spike at time corresponding to the vertical line>, \"score\" : <score of dip or spike give 10 if it is clear and significant 0 if there is no dip or spike at time corresponding to vertical line>}"
         result = call_openai_api(image_path, prompt)
         return json.loads(self.clean_output(result))
     
     def check_pixel_level_lc(self, image_path):
-        prompt = "Check the image and tell weather there are clear transit events or straight lines apart from the yellow or green colored center cells\n also classify it as asteroid or nearby eclipsing star, if there are clear transit events in cells other that green or yellow colored center cells it is a nearby eclipsing star and if there are straight lines in some group of cells or large spikes, it is an asteroid\n always return the result in following json loadable format\n {\"explanation\" : <your_explanation>, \"asteroid_or_another_star_present\" : <True or False according to if there is a steroid or a nearby eclipsing star present as described above>, \"classification\" : <asteroid or nearby_star epending on if there is a asteroid or nearby star if there is none return exoplanet>, \"score\" : <score of asteroid or nearby star return 10 if the dip for nearby star or the spike of asteroid is significant and clear in the cells other than green and yellow center cells return 0 if there are no asteroids or nearby eclipsing stars>}"
+        prompt = "Check the image and tell weather there are clear transit events or straight lines apart from the yellow or green colored center cells\n also classify it as asteroid or nearby eclipsing star, if there are clear transit events in cells other that green or yellow colored center cells it is a nearby eclipsing star and if there are straight lines in some continous group of cells or large spikes, it is an asteroid ignore if there are straight lines in some cells not in a continuous group\n always return the result in following json loadable format\n {\"explanation\" : <your_explanation>, \"asteroid_or_another_star_present\" : <True or False according to if there is a steroid or a nearby eclipsing star present as described above>, \"classification\" : <asteroid or nearby_star epending on if there is a asteroid or nearby star if there is none return exoplanet>, \"score\" : <score of asteroid or nearby star return 10 if the dip for nearby star or the spike of asteroid is significant and clear in the cells other than green and yellow center cells return 0 if there are no asteroids or nearby eclipsing stars>}"
         result = call_openai_api(image_path, prompt)
         return json.loads(self.clean_output(result))
     
@@ -133,7 +142,7 @@ class FalsePositiveChecker():
         return json.loads(self.clean_output(result))
     
     def check_in_out_transit(self, image_path):
-        prompt = "There are 3 plots in the image left is in transit, center is out transit and right is difference, check the plots and verify if the most bright cell in each image is at the same position and all other cells are low value. also return a explanation of your answer and if you see a band of low brightness or high brightness cells it is an asteroid and mark the answer as different positions  \n always return the result in following json loadable format\n {\"explanation\" : <your_explanation>, \"cells_in_different_position\" : <True or False according to if the brightest cell of each plot is in same or different position in each plot as described above masrk false if you find an asteroid as told above>, \"score\" : <score of the change in position of the brightest point return 10 if the points are significntly way in the plots return 0 if they are in the asme position return 0 if you find an asteroid>}"
+        prompt = "There are 3 plots in the image left is in transit, center is out transit and right is difference, check the plots and verify if the most bright cell in each image is at the same position and all other cells are low value. also return a explanation of your answer and if you see a band of low brightness or high brightness cells it is an asteroid and mark the answer as different positions as true  \n always return the result in following json loadable format\n {\"explanation\" : <your_explanation>, \"cells_in_different_position\" : <True or False according to if the brightest cell of each plot is in same or different position in each plot as described above mark true if you find an asteroid as told above>, \"score\" : <score of the change in position of the brightest point return 10 if the points are significntly way in the plots return 0 if they are in the asme position return 0 if you find an asteroid>}"
         result = call_openai_api(image_path, prompt)
         return json.loads(self.clean_output(result))
     

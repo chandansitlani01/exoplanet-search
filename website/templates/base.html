@@ -28,6 +28,17 @@
     <nav class="blue darken-3">
         <div class="nav-wrapper container">
             <a href="/" class="brand-logo">Exoplanet Search</a>
+            <ul class="right">
+                {% if current_user.is_authenticated %}
+                    {% if current_user.is_admin %}
+                        <li><a href="/admin" class="waves-effect waves-light"><i class="material-icons left">dashboard</i>Admin Dashboard</a></li>
+                    {% endif %}
+                    <li><a href="/logout" class="waves-effect waves-light"><i class="material-icons left">exit_to_app</i>Logout</a></li>
+                {% else %}
+                    <li><a href="/login" class="waves-effect waves-light"><i class="material-icons left">login</i>Login</a></li>
+                    <li><a href="/register" class="waves-effect waves-light"><i class="material-icons left">person_add</i>Register</a></li>
+                {% endif %}
+            </ul>
         </div>
     </nav>
 

@@ -1,7 +1,7 @@
 import matplotlib
 matplotlib.use('Agg')  # Set the backend to non-interactive 'Agg'
 
-from flask import Flask, render_template, request, send_file
+from flask import Flask, render_template, request, send_file, redirect
 from flask_socketio import SocketIO, emit
 import os
 import sys
@@ -10,6 +10,12 @@ from datetime import datetime
 import json
 import uuid
 from dotenv import load_dotenv
+from flask_login import LoginManager, UserMixin, login_user, login_required, logout_user, current_user
+from flask_sqlalchemy import SQLAlchemy
+from werkzeug.security import generate_password_hash, check_password_hash
+from flask_wtf import FlaskForm
+from wtforms import StringField, PasswordField, BooleanField
+from wtforms.validators import DataRequired, Email, ValidationError
 
 # Add parent directory to path to import the exoplanet module
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -17,6 +23,13 @@ from exoplanet import ExoplanetSearch, FalsePositiveChecker
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = 'secret!'
+app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///users.db'
+app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+
+db = SQLAlchemy(app)
+login_manager = LoginManager(app)
+login_manager.login_view = 'login'
+
 socketio = SocketIO(app, 
                    cors_allowed_origins="*", 
                    async_mode='eventlet',
@@ -26,6 +39,44 @@ socketio = SocketIO(app,
                    logger=True,
                    engineio_logger=True)    
 load_dotenv()
+
+# Add User model before other code
+class User(UserMixin, db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    username = db.Column(db.String(100), unique=True)
+    email = db.Column(db.String(100), unique=True)
+    password_hash = db.Column(db.String(200))
+    is_admin = db.Column(db.Boolean, default=False)
+    status = db.Column(db.String(20), default='pending')  # pending/approved/rejected
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    def set_password(self, password):
+        self.password_hash = generate_password_hash(password)
+
+    def check_password(self, password):
+        return check_password_hash(self.password_hash, password)
+
+# Add registration form class
+class RegistrationForm(FlaskForm):
+    username = StringField('Username', validators=[DataRequired()])
+    email = StringField('Email', validators=[DataRequired(), Email()])
+    password = PasswordField('Password', validators=[DataRequired()])
+
+    def validate_username(self, username):
+        user = User.query.filter_by(username=username.data).first()
+        if user:
+            raise ValidationError('Username already taken')
+
+    def validate_email(self, email):
+        user = User.query.filter_by(email=email.data).first()
+        if user:
+            raise ValidationError('Email already registered')
+
+# Add login form class
+class LoginForm(FlaskForm):
+    username = StringField('Username', validators=[DataRequired()])
+    password = PasswordField('Password', validators=[DataRequired()])
+    remember = BooleanField('Remember Me')
 
 def emit_progress(message, status='info'):
     print(f"Emitting progress: {message} ({status})")  # Debug print
@@ -173,6 +224,7 @@ def run_exoplanet_search(planet_id, author, sector, candidates, tests_to_run):
         return None, str(e), None
 
 @app.route('/', methods=['GET', 'POST'])
+@login_required
 def index():
     if request.method == 'POST':
         # Get form data
@@ -262,6 +314,89 @@ def serve_plot(filepath):
     except Exception as e:
         print(f"Error serving plot: {str(e)}")  # Debug log
         return str(e), 404
+
+# Add admin routes
+@app.route('/admin')
+@login_required
+def admin_dashboard():
+    if not current_user.is_admin:
+        return "Unauthorized", 403
+    
+    pending_users = User.query.filter_by(status='pending').all()
+    return render_template('admin.html', pending_users=pending_users)
+
+@app.route('/admin/approve/<int:user_id>')
+@login_required
+def approve_user(user_id):
+    if not current_user.is_admin:
+        return "Unauthorized", 403
+    
+    user = User.query.get(user_id)
+    user.status = 'approved'
+    db.session.commit()
+    return redirect('/admin')
+
+@app.route('/admin/reject/<int:user_id>')
+@login_required
+def reject_user(user_id):
+    if not current_user.is_admin:
+        return "Unauthorized", 403
+    
+    user = User.query.get(user_id)
+    user.status = 'rejected'
+    db.session.commit()
+    return redirect('/admin')
+
+# Add auth routes
+@app.route('/register', methods=['GET', 'POST'])
+def register():
+    if current_user.is_authenticated:
+        return redirect('/')
+    
+    form = RegistrationForm()
+    if form.validate_on_submit():
+        user = User(
+            username=form.username.data,
+            email=form.email.data,
+            created_at=datetime.utcnow()
+        )
+        user.set_password(form.password.data)
+        db.session.add(user)
+        db.session.commit()
+        return redirect('/login?pending=1')
+    
+    return render_template('register.html', form=form)
+
+@app.route('/login', methods=['GET', 'POST'])
+def login():
+    if current_user.is_authenticated:
+        return redirect('/')
+    
+    form = LoginForm()
+    if form.validate_on_submit():
+        user = User.query.filter_by(username=form.username.data).first()
+        if user and user.check_password(form.password.data):
+            if user.status == 'approved':
+                login_user(user, remember=form.remember.data)
+                return redirect('/')
+            elif user.status == 'pending':
+                return "Your account is pending admin approval"
+            else:
+                return "Your account has been rejected"
+        return "Invalid username or password"
+    
+    return render_template('login.html', form=form)
+
+@app.route('/logout')
+@login_required
+def logout():
+    logout_user()
+    return redirect('/')
+
+# Add user loader
+@login_manager.user_loader
+def load_user(user_id):
+    return User.query.get(int(user_id))
 
 if __name__ == '__main__':
     socketio.run(app, debug=True, host='0.0.0.0', port=5000)

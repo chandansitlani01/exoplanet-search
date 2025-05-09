@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+
+{% block title %} - Admin Dashboard{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col s12">
+        <h4>Admin Dashboard - Pending Approvals</h4>
+        
+        {% if not pending_users %}
+            <div class="card-panel teal lighten-4">
+                No pending user registrations
+            </div>
+        {% else %}
+            <table class="striped">
+                <thead>
+                    <tr>
+                        <th>Username</th>
+                        <th>Email</th>
+                        <th>Registration Date</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for user in pending_users %}
+                    <tr>
+                        <td>{{ user.username }}</td>
+                        <td>{{ user.email }}</td>
+                        <td>{{ user.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                        <td>
+                            <a href="/admin/approve/{{ user.id }}" class="btn-small green">
+                                Approve
+                            </a>
+                            <a href="/admin/reject/{{ user.id }}" class="btn-small red">
+                                Reject
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
