@@ -1,0 +1,7 @@
+flask
+flask-socketio
+pandas
+python-dotenv
+numpy
+matplotlib
+eventlet
