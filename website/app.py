@@ -314,7 +314,7 @@ def index():
                 candidate_details = [c for c in candidate_details if not c.get('duplicate')]
         
         # Remove unnecessary columns
-        columns_to_drop = ['data_dir', 'mission_dir', 'candidate_dir', 'Unnamed: 0']
+        columns_to_drop = ['data_dir', 'mission_dir', 'candidate_dir', 'Unnamed: 0', 'candidate']
         result_df = result_df.drop(columns=[col for col in columns_to_drop if col in result_df.columns])
         
         # Format the table HTML
