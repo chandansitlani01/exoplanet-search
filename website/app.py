@@ -156,7 +156,10 @@ def run_exoplanet_search(planet_id, author, sector, candidates, tests_to_run):
         
         emit_progress('Downloading data...', 'info')
         socketio.sleep(0.1)
-        exoplanet_search.download_data()
+        search_result = exoplanet_search.download_data()
+        if len(search_result) == 0:
+            emit_progress(f"No Data Found for {planet_id} please try another ID / sector or contact {ADMIN_EMAIL} for support", "error")
+            return None, f"No Data Found for {planet_id} please try another ID / sector or contact {ADMIN_EMAIL} for support", None
         
         emit_progress('Processing data...', 'info')
         socketio.sleep(0.1)
@@ -434,4 +437,4 @@ def load_user(user_id):
     return User.get_by_id(user_id)
 
 if __name__ == '__main__':
-    socketio.run(app, debug=os.getenv("DEBUG", True), host='0.0.0.0', port=os.getenv("PORT",5000))
+    socketio.run(app, debug=os.getenv("DEBUG", True), host='0.0.0.0', port=os.getenv("PORT",5001))
