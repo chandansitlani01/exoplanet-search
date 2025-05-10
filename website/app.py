@@ -45,7 +45,9 @@ socketio = SocketIO(app,
                    ping_interval=60,
                    max_http_buffer_size=1e8,
                    logger=True,
-                   engineio_logger=True)    
+                   engineio_logger=True,
+                   async_handlers=True,
+                   manage_session=False)    
 
 # User model
 class User(UserMixin):
@@ -434,4 +436,8 @@ def load_user(user_id):
     return User.get_by_id(user_id)
 
 if __name__ == '__main__':
-    socketio.run(app, debug=os.getenv("DEBUG", True), host='0.0.0.0', port=os.getenv("PORT",5000))
+    socketio.run(app, 
+                debug=os.getenv("DEBUG", True), 
+                host='0.0.0.0', 
+                port=os.getenv("PORT", 5000),
+                allow_unsafe_werkzeug=True)

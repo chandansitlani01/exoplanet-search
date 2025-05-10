@@ -282,16 +282,17 @@
         // Initialize Materialize components
         M.AutoInit();
 
-        // Initialize Socket.IO
+        // Initialize Socket.IO with better connection handling
         const socket = io({
-            transports: ['websocket'],
-            upgrade: false,
+            transports: ['websocket', 'polling'],
+            upgrade: true,
             reconnection: true,
-            reconnectionAttempts: Infinity,
+            reconnectionAttempts: 5,
             reconnectionDelay: 1000,
             reconnectionDelayMax: 5000,
             timeout: 20000,
-            forceNew: true
+            autoConnect: true,
+            path: '/socket.io'
         });
         
         const progressContainer = document.getElementById('progress-container');
