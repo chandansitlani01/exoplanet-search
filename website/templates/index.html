@@ -20,9 +20,13 @@
                             <input id="planet_id" name="planet_id" type="text" required value="TIC 19028197">
                             <label for="planet_id">Planet ID</label>
                         </div>
-                        <div class="input-field col s12 m6">
+                        <div class="input-field col s12 m3">
                             <input id="sector" name="sector" type="number" required value="71">
                             <label for="sector">Sector</label>
+                        </div>
+                        <div class="input-field col s12 m3">
+                            <input id="r_star" name="r_star" type="number" step="0.01" required value="0.49">
+                            <label for="r_star">R* (Solar Radii)</label>
                         </div>
                     </div>
 
@@ -201,32 +205,36 @@
                             <tr>
                                 <th>Planet ID</th>
                                 <th>Sector</th>
+                                <th>R* (Solar Radii)</th>
                                 <th>Author</th>
                                 <th>Candidates</th>
                                 <th>Description</th>
                             </tr>
                         </thead>
                         <tbody>
-                            <tr class="example-row" data-planet-id="TIC 19028197" data-sector="71" data-author="TESS-SPOC" data-candidates="3">
+                            <tr class="example-row" data-planet-id="TIC 19028197" data-sector="71" data-r-star="0.49" data-author="TESS-SPOC" data-candidates="3">
                                 <td>TIC 19028197</td>
                                 <td>71</td>
+                                <td>0.49</td>
                                 <td>TESS-SPOC</td>
                                 <td>3</td>
                                 <td>Example of a multi-planet system with clear transit signals</td>
                             </tr>
-                            <tr class="example-row" data-planet-id="TIC 268301217" data-sector="5" data-author="TESS-SPOC" data-candidates="2">
+                            <tr class="example-row" data-planet-id="TIC 268301217" data-sector="5" data-r-star="1.07" data-author="TESS-SPOC" data-candidates="2">
                                 <td>TIC 268301217</td>
                                 <td>5</td>
+                                <td>1.07</td>
                                 <td>TESS-SPOC</td>
                                 <td>2</td>
                                 <td>Binary star system with potential planetary candidates</td>
                             </tr>
-                            <tr class="example-row" data-planet-id="TIC 307210830" data-sector="32" data-author="TESS-SPOC" data-candidates="1">
+                            <tr class="example-row" data-planet-id="TIC 307210830" data-sector="32" data-r-star="0.8" data-author="TESS-SPOC" data-candidates="1">
                                 <td>TIC 307210830</td>
                                 <td>32</td>
+                                <td>0.8</td>
                                 <td>TESS-SPOC</td>
                                 <td>1</td>
-                                <td>Single planet candidate with strong transit signal</td>
+                                <td>multi planet system</td>
                             </tr>
                         </tbody>
                     </table>
@@ -531,33 +539,14 @@
         // Handle example parameter table clicks
         document.querySelectorAll('.example-row').forEach(row => {
             row.addEventListener('click', function() {
-                // Get the data from the row
-                const planetId = this.dataset.planetId;
-                const sector = this.dataset.sector;
-                const author = this.dataset.author;
-                const candidates = this.dataset.candidates;
-
-                // Fill the form inputs
-                document.getElementById('planet_id').value = planetId;
-                document.getElementById('sector').value = sector;
-                document.getElementById('author').value = author;
-                document.getElementById('candidates').value = candidates;
-
-                // Update Materialize labels to ensure they don't overlap with the new values
+                document.getElementById('planet_id').value = this.dataset.planetId;
+                document.getElementById('sector').value = this.dataset.sector;
+                document.getElementById('r_star').value = this.dataset.rStar;
+                document.getElementById('author').value = this.dataset.author;
+                document.getElementById('candidates').value = this.dataset.candidates;
+                
+                // Trigger label animation for Materialize
                 M.updateTextFields();
-
-                // Show a notification
-                M.toast({
-                    html: 'Example parameters loaded successfully!',
-                    classes: 'green',
-                    displayLength: 2000
-                });
-
-                // Scroll to the top of the form
-                document.getElementById('searchForm').scrollIntoView({ 
-                    behavior: 'smooth',
-                    block: 'start'
-                });
             });
         });
     });

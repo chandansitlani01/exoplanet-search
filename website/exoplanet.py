@@ -18,8 +18,8 @@ class ExoplanetSearch():
         self.author = author
         self.sector = sector
         self.candidates = candidates
-        self.r_sun = 1
-        self.radius_percentile = 6
+        self.r_star = 1
+        self.radius_percentile = 2
         self.uuid = uuid.uuid4()
         self.user_dir = f"data/{self.uuid}"
         self.data_dir = f"data/{self.uuid}/{target_id}"
@@ -32,7 +32,7 @@ class ExoplanetSearch():
         return search_result
     
     def process_data(self):
-        o = process_planet_data(self.target_id, self.candidates, self.radius_percentile, self.data_dir)
+        o = process_planet_data(self.target_id, self.candidates, self.r_star, self.radius_percentile, self.data_dir)
     
     def get_planets_data(self):
         all_data = []

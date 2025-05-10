@@ -147,12 +147,13 @@ def handle_reconnect():
     print('Client reconnected')
     emit('connection_status', {'status': 'reconnected'})
 
-def run_exoplanet_search(planet_id, author, sector, candidates, tests_to_run):
+def run_exoplanet_search(planet_id, author, sector, r_star, candidates, tests_to_run):
     try:
         emit_progress('Initializing search...', 'info')
         socketio.sleep(0.1)  # Small delay to ensure message is sent
         
         exoplanet_search = ExoplanetSearch(planet_id, author, sector, candidates)
+        exoplanet_search.r_star = r_star  # Set the r_star value
         
         emit_progress('Downloading data...', 'info')
         socketio.sleep(0.1)
@@ -280,6 +281,7 @@ def index():
         sector = request.form.get('sector')
         if sector == "":
             sector = None
+        r_star = float(request.form.get('r_star', 1.0))
         author = request.form.get('author')
         candidates = int(request.form.get('candidates'))
         show_false_positives = request.form.get('show_false_positives') == 'on'
@@ -294,7 +296,7 @@ def index():
             "in_out_transit": bool(request.form.get('in_out_transit'))
         }
 
-        output_path, error, candidate_details = run_exoplanet_search(planet_id, author, sector, candidates, tests_to_run)
+        output_path, error, candidate_details = run_exoplanet_search(planet_id, author, sector, r_star, candidates, tests_to_run)
         
         if error:
             return render_template('index.html', error=error)

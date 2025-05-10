@@ -58,10 +58,10 @@ def get_planet_data(planet_id, author = "TESS-SPOC", year = 2020, sector = None,
 
     return search_result
 
-def process_planet_data(planet_id, candidates = 3, radius_percentile = 6, data_dir = None):
+def process_planet_data(planet_id, candidates = 3, r_star = 1, radius_percentile = 6, data_dir = None):
     for lc_dir in os.listdir(data_dir):
         lc = lk.read(data_dir + "/" + lc_dir + "/lc.fits")
-        periods, times, durations, radius, figs, all_folded_lc = get_planets(lc, num_iterations = candidates, radius_percentile = radius_percentile)
+        periods, times, durations, radius, figs, all_folded_lc = get_planets(lc, num_iterations = candidates, r_star = r_star, radius_percentile = radius_percentile)
         for i in range(candidates):
             candidate_dir = data_dir + "/" + lc_dir + "/raw_data/candidate" + str(i) + "_" + str(round(periods[i], 3)) + "/"
             os.makedirs(candidate_dir, exist_ok = True)
