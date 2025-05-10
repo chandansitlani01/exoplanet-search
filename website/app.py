@@ -1,7 +1,7 @@
 import matplotlib
 matplotlib.use('Agg')  # Set the backend to non-interactive 'Agg'
 
-from flask import Flask, render_template, request, send_file, redirect
+from flask import Flask, render_template, request, send_file, redirect, flash
 from flask_socketio import SocketIO, emit
 import os
 import sys
@@ -11,22 +11,30 @@ import json
 import uuid
 from dotenv import load_dotenv
 from flask_login import LoginManager, UserMixin, login_user, login_required, logout_user, current_user
-from flask_sqlalchemy import SQLAlchemy
 from werkzeug.security import generate_password_hash, check_password_hash
 from flask_wtf import FlaskForm
 from wtforms import StringField, PasswordField, BooleanField
 from wtforms.validators import DataRequired, Email, ValidationError
+from pymongo import MongoClient
+from bson.objectid import ObjectId
 
 # Add parent directory to path to import the exoplanet module
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from exoplanet import ExoplanetSearch, FalsePositiveChecker
 
-app = Flask(__name__)
-app.config['SECRET_KEY'] = 'secret!'
-app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///users.db'
-app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+load_dotenv()
 
-db = SQLAlchemy(app)
+app = Flask(__name__)
+app.config['SECRET_KEY'] = os.getenv('SECRET_KEY', 'secret!')
+
+# MongoDB Atlas configuration
+MONGODB_URI = os.getenv('MONGODB_URI', os.getenv("MONGO_CONNECTION_STRING"))
+client = MongoClient(MONGODB_URI)
+db = client.users
+
+# Admin configuration
+ADMIN_EMAIL = os.getenv('ADMIN_EMAIL', 'exoplanetsearch12@gmail.com')
+
 login_manager = LoginManager(app)
 login_manager.login_view = 'login'
 
@@ -34,45 +42,82 @@ socketio = SocketIO(app,
                    cors_allowed_origins="*", 
                    async_mode='eventlet',
                    ping_timeout=60,
-                   ping_interval=25,
+                   ping_interval=60,
                    max_http_buffer_size=1e8,
                    logger=True,
                    engineio_logger=True)    
-load_dotenv()
 
-# Add User model before other code
-class User(UserMixin, db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    username = db.Column(db.String(100), unique=True)
-    email = db.Column(db.String(100), unique=True)
-    password_hash = db.Column(db.String(200))
-    is_admin = db.Column(db.Boolean, default=False)
-    status = db.Column(db.String(20), default='pending')  # pending/approved/rejected
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+# User model
+class User(UserMixin):
+    def __init__(self, user_data):
+        self.user_data = user_data
+        
+    def get_id(self):
+        return str(self.user_data['_id'])
+        
+    @property
+    def is_admin(self):
+        return self.user_data.get('is_admin', False)
+        
+    @property
+    def username(self):
+        return self.user_data.get('username')
+        
+    @property
+    def email(self):
+        return self.user_data.get('email')
+        
+    @property
+    def status(self):
+        return self.user_data.get('status', 'pending')
+        
+    @staticmethod
+    def create(username, email, password):
+        user_data = {
+            'username': username,
+            'email': email,
+            'password_hash': generate_password_hash(password),
+            'is_admin': False,
+            'status': 'pending',
+            'created_at': datetime.utcnow()
+        }
+        result = db.users.insert_one(user_data)
+        user_data['_id'] = result.inserted_id
+        return User(user_data)
 
-    def set_password(self, password):
-        self.password_hash = generate_password_hash(password)
+    @staticmethod
+    def get_by_username(username):
+        user_data = db.users.find_one({'username': username})
+        return User(user_data) if user_data else None
+
+    @staticmethod
+    def get_by_id(user_id):
+        try:
+            user_data = db.users.find_one({'_id': ObjectId(user_id)})
+            return User(user_data) if user_data else None
+        except:
+            return None
 
     def check_password(self, password):
-        return check_password_hash(self.password_hash, password)
+        return check_password_hash(self.user_data['password_hash'], password)
 
-# Add registration form class
+# Registration form class
 class RegistrationForm(FlaskForm):
     username = StringField('Username', validators=[DataRequired()])
     email = StringField('Email', validators=[DataRequired(), Email()])
     password = PasswordField('Password', validators=[DataRequired()])
 
     def validate_username(self, username):
-        user = User.query.filter_by(username=username.data).first()
+        user = db.users.find_one({'username': username.data})
         if user:
             raise ValidationError('Username already taken')
 
     def validate_email(self, email):
-        user = User.query.filter_by(email=email.data).first()
+        user = db.users.find_one({'email': email.data})
         if user:
             raise ValidationError('Email already registered')
 
-# Add login form class
+# Login form class
 class LoginForm(FlaskForm):
     username = StringField('Username', validators=[DataRequired()])
     password = PasswordField('Password', validators=[DataRequired()])
@@ -322,29 +367,25 @@ def admin_dashboard():
     if not current_user.is_admin:
         return "Unauthorized", 403
     
-    pending_users = User.query.filter_by(status='pending').all()
+    pending_users = db.users.find({'status': 'pending'})
     return render_template('admin.html', pending_users=pending_users)
 
-@app.route('/admin/approve/<int:user_id>')
+@app.route('/admin/approve/<string:user_id>')
 @login_required
 def approve_user(user_id):
     if not current_user.is_admin:
         return "Unauthorized", 403
     
-    user = User.query.get(user_id)
-    user.status = 'approved'
-    db.session.commit()
+    db.users.update_one({'_id': ObjectId(user_id)}, {'$set': {'status': 'approved'}})
     return redirect('/admin')
 
-@app.route('/admin/reject/<int:user_id>')
+@app.route('/admin/reject/<string:user_id>')
 @login_required
 def reject_user(user_id):
     if not current_user.is_admin:
         return "Unauthorized", 403
     
-    user = User.query.get(user_id)
-    user.status = 'rejected'
-    db.session.commit()
+    db.users.update_one({'_id': ObjectId(user_id)}, {'$set': {'status': 'rejected'}})
     return redirect('/admin')
 
 # Add auth routes
@@ -355,15 +396,9 @@ def register():
     
     form = RegistrationForm()
     if form.validate_on_submit():
-        user = User(
-            username=form.username.data,
-            email=form.email.data,
-            created_at=datetime.utcnow()
-        )
-        user.set_password(form.password.data)
-        db.session.add(user)
-        db.session.commit()
-        return redirect('/login?pending=1')
+        user = User.create(form.username.data, form.email.data, form.password.data)
+        flash(f'Registration successful! Your account is pending admin approval. For faster approval, please contact {ADMIN_EMAIL}', 'info')
+        return redirect('/login')
     
     return render_template('register.html', form=form)
 
@@ -374,7 +409,7 @@ def login():
     
     form = LoginForm()
     if form.validate_on_submit():
-        user = User.query.filter_by(username=form.username.data).first()
+        user = User.get_by_username(form.username.data)
         if user and user.check_password(form.password.data):
             if user.status == 'approved':
                 login_user(user, remember=form.remember.data)
@@ -396,7 +431,7 @@ def logout():
 # Add user loader
 @login_manager.user_loader
 def load_user(user_id):
-    return User.query.get(int(user_id))
+    return User.get_by_id(user_id)
 
 if __name__ == '__main__':
     socketio.run(app, debug=os.getenv("DEBUG", True), host='0.0.0.0', port=os.getenv("PORT",5000))

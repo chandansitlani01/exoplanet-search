@@ -5,6 +5,18 @@
 {% block content %}
 <div class="row">
     <div class="col s12 m6 offset-m3">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="card {{ 'green' if category == 'success' else 'blue' if category == 'info' else 'red' }} lighten-4">
+                        <div class="card-content">
+                            <p>{{ message }}</p>
+                        </div>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+        
         <div class="card auth-card">
             <div class="card-content">
                 <span class="card-title">Login</span>

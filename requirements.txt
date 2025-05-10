@@ -9,8 +9,9 @@ numpy
 matplotlib
 eventlet
 Flask-Login
-Flask-SQLAlchemy
 Flask-WTF
 itsdangerous
 lightkurve
 astropy
+pymongo[srv]
+dnspython
