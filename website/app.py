@@ -70,6 +70,10 @@ class User(UserMixin):
     @property
     def status(self):
         return self.user_data.get('status', 'pending')
+
+    @property
+    def free_requests(self):
+        return self.user_data.get('free_requests', 0)
         
     @staticmethod
     def create(username, email, password):
@@ -79,6 +83,7 @@ class User(UserMixin):
             'password_hash': generate_password_hash(password),
             'is_admin': False,
             'status': 'pending',
+            'free_requests': 2,  # Default number of free requests
             'created_at': datetime.utcnow()
         }
         result = db.users.insert_one(user_data)
@@ -276,6 +281,13 @@ def run_exoplanet_search(planet_id, author, sector, r_star, candidates, tests_to
 @login_required
 def index():
     if request.method == 'POST':
+        # Check if user has free requests available
+        if not current_user.is_admin:
+            user = db.users.find_one({'_id': ObjectId(current_user.get_id())})
+            if user.get('free_requests', 0) <= 0:
+                flash(f'You have no free requests remaining. Please contact admin at {ADMIN_EMAIL} for more.', 'error')
+                return render_template('index.html', error='No free requests remaining')
+
         # Get form data
         planet_id = request.form.get('planet_id')
         sector = request.form.get('sector')
@@ -300,6 +312,13 @@ def index():
         
         if error:
             return render_template('index.html', error=error)
+
+        # Decrement free requests if not admin
+        if not current_user.is_admin:
+            db.users.update_one(
+                {'_id': ObjectId(current_user.get_id())},
+                {'$inc': {'free_requests': -1}}
+            )
         
         # Read the CSV file for display
         result_df = pd.read_csv(output_path)
@@ -372,8 +391,9 @@ def admin_dashboard():
     if not current_user.is_admin:
         return "Unauthorized", 403
     
-    pending_users = db.users.find({'status': 'pending'})
-    return render_template('admin.html', pending_users=pending_users)
+    pending_users = list(db.users.find({'status': 'pending'}))
+    all_users = list(db.users.find({'is_admin': False}))  # Get all non-admin users
+    return render_template('admin.html', pending_users=pending_users, all_users=all_users)
 
 @app.route('/admin/approve/<string:user_id>')
 @login_required
@@ -391,6 +411,25 @@ def reject_user(user_id):
         return "Unauthorized", 403
     
     db.users.update_one({'_id': ObjectId(user_id)}, {'$set': {'status': 'rejected'}})
+    return redirect('/admin')
+
+@app.route('/admin/add_requests/<string:user_id>', methods=['POST'])
+@login_required
+def add_requests(user_id):
+    if not current_user.is_admin:
+        return "Unauthorized", 403
+    
+    try:
+        requests_to_add = int(request.form.get('requests', 0))
+        if requests_to_add > 0:
+            db.users.update_one(
+                {'_id': ObjectId(user_id)},
+                {'$inc': {'free_requests': requests_to_add}}
+            )
+            flash(f'Successfully added {requests_to_add} requests to user.', 'success')
+    except ValueError:
+        flash('Invalid number of requests.', 'error')
+    
     return redirect('/admin')
 
 # Add auth routes
@@ -437,6 +476,14 @@ def logout():
 @login_manager.user_loader
 def load_user(user_id):
     return User.get_by_id(user_id)
+
+@app.route('/get_request_count')
+@login_required
+def get_request_count():
+    if current_user.is_admin:
+        return {'free_requests': 'unlimited'}
+    user = db.users.find_one({'_id': ObjectId(current_user.get_id())})
+    return {'free_requests': user.get('free_requests', 0)}
 
 if __name__ == '__main__':
     socketio.run(app, debug=os.getenv("DEBUG", True), host='0.0.0.0', port=os.getenv("PORT",5001))

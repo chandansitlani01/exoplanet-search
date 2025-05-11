@@ -31,7 +31,7 @@ class ExoplanetSearch():
         logging.info(f"Total {len(os.listdir(self.data_dir))} results downloaded")
     
     def process_data(self):
-        o = process_planet_data(self.target_id, self.candidates, self.radius_percentile, self.data_dir)
+        o = process_planet_data(self.target_id, self.candidates, self.radius_percentile, self.data_dir, r_star=self.r_sun)
     
     def get_planets_data(self):
         all_data = []

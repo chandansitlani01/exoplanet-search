@@ -1,195 +1,194 @@
 {% extends "base.html" %}
 
 {% block content %}
-<div class="row">
-    <div class="col s12">
-        <div class="card">
-            <div class="card-content">
-                <span class="card-title">Exoplanet Search Parameters</span>
-                
-                {% if error %}
-                <div class="error-message">
-                    <i class="material-icons left">error</i>
-                    {{ error }}
-                </div>
-                {% endif %}
+<div class="container">
+    {% if not current_user.is_admin %}
+        <div class="alert alert-info">
+            You have <span class="request-count">{{ current_user.free_requests }}</span> free request{% if current_user.free_requests != 1 %}s{% endif %} remaining.
+        </div>
+    {% endif %}
 
-                <form method="POST" action="/" id="searchForm">
-                    <div class="row">
-                        <div class="input-field col s12 m6">
-                            <input id="planet_id" name="planet_id" type="text" required value="TIC 19028197">
-                            <label for="planet_id">Planet ID</label>
-                        </div>
-                        <div class="input-field col s12 m3">
-                            <input id="sector" name="sector" type="number" required value="71">
-                            <label for="sector">Sector</label>
-                        </div>
-                        <div class="input-field col s12 m3">
-                            <input id="r_star" name="r_star" type="number" step="0.01" required value="0.49">
-                            <label for="r_star">R* (Solar Radii)</label>
-                        </div>
-                    </div>
+    {% if error %}
+        <div class="alert alert-danger">{{ error }}</div>
+    {% endif %}
 
-                    <div class="row">
-                        <div class="input-field col s12 m6">
-                            <input id="author" name="author" type="text" required value="TESS-SPOC">
-                            <label for="author">Author</label>
-                        </div>
-                        <div class="input-field col s12 m6">
-                            <input id="candidates" name="candidates" type="number" required value="3">
-                            <label for="candidates">Number of Candidates</label>
-                        </div>
+    <div class="row">
+        <div class="col-md-12">
+            <form method="POST" action="/" id="searchForm">
+                <div class="row">
+                    <div class="input-field col s12 m6">
+                        <input id="planet_id" name="planet_id" type="text" required value="TIC 19028197">
+                        <label for="planet_id">Planet ID</label>
                     </div>
-
-                    <div class="row">
-                        <div class="col s12">
-                            <h5>Tests to Run</h5>
-                            <div class="test-options">
-                                <label class="test-option">
-                                    <input type="checkbox" name="bg_flux" checked>
-                                    <span>Background Flux</span>
-                                </label>
-                                <label class="test-option">
-                                    <input type="checkbox" name="pixel_level_lc" checked>
-                                    <span>Pixel Level Light Curve</span>
-                                </label>
-                                <label class="test-option">
-                                    <input type="checkbox" name="odd_even_transit" checked>
-                                    <span>Odd-Even Transit</span>
-                                </label>
-                                <label class="test-option">
-                                    <input type="checkbox" name="centroid_motion">
-                                    <span>Centroid Motion</span>
-                                </label>
-                                <label class="test-option">
-                                    <input type="checkbox" name="in_out_transit" checked>
-                                    <span>In-Out Transit</span>
-                                </label>
-                            </div>
-                        </div>
+                    <div class="input-field col s12 m3">
+                        <input id="sector" name="sector" type="number" required value="71">
+                        <label for="sector">Sector</label>
                     </div>
-
-                    <div class="row">
-                        <div class="col s12">
-                            <h5>Other Settings</h5>
-                            <div class="filter-options">
-                                <label class="filter-option">
-                                    <input type="checkbox" name="show_false_positives" {% if show_false_positives %}checked{% endif %}>
-                                    <span>Include False Positives in Results</span>
-                                </label>
-                                <label class="filter-option">
-                                    <input type="checkbox" name="show_duplicates" {% if show_duplicates %}checked{% endif %}>
-                                    <span>Show Duplicate Candidates</span>
-                                </label>
-                            </div>
-                        </div>
+                    <div class="input-field col s12 m3">
+                        <input id="r_star" name="r_star" type="number" step="0.01" required value="0.49">
+                        <label for="r_star">R* (Solar Radii)</label>
                     </div>
-
-                    <div class="row">
-                        <div class="col s12">
-                            <button class="btn waves-effect waves-light blue darken-3" type="submit" id="searchButton">
-                                Search
-                                <i class="material-icons right">search</i>
-                            </button>
-                        </div>
-                    </div>
-                </form>
-
-                <div id="progress-container" style="display: none;">
-                    <div class="progress">
-                        <div class="indeterminate"></div>
-                    </div>
-                    <div id="progress-messages" class="progress-messages"></div>
                 </div>
 
-                {% if table %}
-                <div class="row results-section">
+                <div class="row">
+                    <div class="input-field col s12 m6">
+                        <input id="author" name="author" type="text" required value="TESS-SPOC">
+                        <label for="author">Author</label>
+                    </div>
+                    <div class="input-field col s12 m6">
+                        <input id="candidates" name="candidates" type="number" required value="3">
+                        <label for="candidates">Number of Candidates</label>
+                    </div>
+                </div>
+
+                <div class="row">
                     <div class="col s12">
-                        <h5>Search Results for {{ planet_id }}</h5>
-                        <a href="/download/{{ output_path }}" class="btn waves-effect waves-light blue darken-3 download-btn">
-                            Download Results
-                            <i class="material-icons right">download</i>
-                        </a>
-                        <div class="table-container" style="overflow-x: auto;">
-                            {{ table | safe }}
+                        <h5>Tests to Run</h5>
+                        <div class="test-options">
+                            <label class="test-option">
+                                <input type="checkbox" name="bg_flux" checked>
+                                <span>Background Flux</span>
+                            </label>
+                            <label class="test-option">
+                                <input type="checkbox" name="pixel_level_lc" checked>
+                                <span>Pixel Level Light Curve</span>
+                            </label>
+                            <label class="test-option">
+                                <input type="checkbox" name="odd_even_transit" checked>
+                                <span>Odd-Even Transit</span>
+                            </label>
+                            <label class="test-option">
+                                <input type="checkbox" name="centroid_motion">
+                                <span>Centroid Motion</span>
+                            </label>
+                            <label class="test-option">
+                                <input type="checkbox" name="in_out_transit" checked>
+                                <span>In-Out Transit</span>
+                            </label>
                         </div>
+                    </div>
+                </div>
 
-                        {% if candidate_details %}
-                        <div class="candidate-details">
-                            <h5>Detailed Results</h5>
-                            <ul class="collapsible expandable">
-                                {% for candidate in candidate_details %}
-                                <li>
-                                    <div class="collapsible-header">
-                                        <i class="material-icons">expand_more</i>
-                                        Period: {{ "%.4f"|format(candidate.period) }} days | 
-                                        Epoch: {{ "%.4f"|format(candidate.epoch_time) }} | 
-                                        {% if candidate.duplicate %}
-                                        <span class="new badge yellow darken-2" data-badge-caption="Duplicate"></span>
-                                        {% endif %}
-                                        {% if candidate.is_fp %}
-                                        <span class="new badge red" data-badge-caption="False Positive"></span>
-                                        {% else %}
-                                        <span class="new badge green" data-badge-caption="Candidate"></span>
-                                        {% endif %}
-                                    </div>
-                                    <div class="collapsible-body">
-                                        <div class="row">
-                                            <div class="col s12">
-                                                <ul class="tabs">
-                                                    {% set outer_loop = loop %}
-                                                    {% for test_name, test_data in candidate.test_results.items() %}
-                                                    <li class="tab col s2">
-                                                        <a href="#tab_{{ outer_loop.index0 }}_{{ test_name }}" class="{% if test_data.passed %}green-text{% else %}red-text{% endif %}">
-                                                            {{ test_name|replace('_', ' ')|title }}
-                                                        </a>
-                                                    </li>
-                                                    {% endfor %}
-                                                </ul>
-                                            </div>
+                <div class="row">
+                    <div class="col s12">
+                        <h5>Other Settings</h5>
+                        <div class="filter-options">
+                            <label class="filter-option">
+                                <input type="checkbox" name="show_false_positives" {% if show_false_positives %}checked{% endif %}>
+                                <span>Include False Positives in Results</span>
+                            </label>
+                            <label class="filter-option">
+                                <input type="checkbox" name="show_duplicates" {% if show_duplicates %}checked{% endif %}>
+                                <span>Show Duplicate Candidates</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="col s12">
+                        <button class="btn waves-effect waves-light blue darken-3" type="submit" id="searchButton">
+                            Search
+                            <i class="material-icons right">search</i>
+                        </button>
+                    </div>
+                </div>
+            </form>
+
+            <div id="progress-container" style="display: none;">
+                <div class="progress">
+                    <div class="indeterminate"></div>
+                </div>
+                <div id="progress-messages" class="progress-messages"></div>
+            </div>
+
+            {% if table %}
+            <div class="row results-section">
+                <div class="col s12">
+                    <h5>Search Results for {{ planet_id }}</h5>
+                    <a href="/download/{{ output_path }}" class="btn waves-effect waves-light blue darken-3 download-btn">
+                        Download Results
+                        <i class="material-icons right">download</i>
+                    </a>
+                    <div class="table-container" style="overflow-x: auto;">
+                        {{ table | safe }}
+                    </div>
+
+                    {% if candidate_details %}
+                    <div class="candidate-details">
+                        <h5>Detailed Results</h5>
+                        <ul class="collapsible expandable">
+                            {% for candidate in candidate_details %}
+                            <li>
+                                <div class="collapsible-header">
+                                    <i class="material-icons">expand_more</i>
+                                    Period: {{ "%.4f"|format(candidate.period) }} days | 
+                                    Epoch: {{ "%.4f"|format(candidate.epoch_time) }} | 
+                                    {% if candidate.duplicate %}
+                                    <span class="new badge yellow darken-2" data-badge-caption="Duplicate"></span>
+                                    {% endif %}
+                                    {% if candidate.is_fp %}
+                                    <span class="new badge red" data-badge-caption="False Positive"></span>
+                                    {% else %}
+                                    <span class="new badge green" data-badge-caption="Candidate"></span>
+                                    {% endif %}
+                                </div>
+                                <div class="collapsible-body">
+                                    <div class="row">
+                                        <div class="col s12">
+                                            <ul class="tabs">
+                                                {% set outer_loop = loop %}
+                                                {% for test_name, test_data in candidate.test_results.items() %}
+                                                <li class="tab col s2">
+                                                    <a href="#tab_{{ outer_loop.index0 }}_{{ test_name }}" class="{% if test_data.passed %}green-text{% else %}red-text{% endif %}">
+                                                        {{ test_name|replace('_', ' ')|title }}
+                                                    </a>
+                                                </li>
+                                                {% endfor %}
+                                            </ul>
                                         </div>
-                                        <div class="tabs-content">
-                                            {% set outer_loop = loop %}
-                                            {% for test_name, test_data in candidate.test_results.items() %}
-                                            <div id="tab_{{ outer_loop.index0 }}_{{ test_name }}" class="tab-panel">
-                                                {% if test_data.plot %}
-                                                <div class="plot-container">
-                                                    <img src="/plot/{{ test_data.plot }}" alt="{{ test_name }} plot" class="responsive-img" onerror="this.onerror=null; console.log('Failed to load image:', this.src);">
-                                                </div>
-                                                {% else %}
-                                                <div class="plot-container">
-                                                    <p class="red-text">No plot available for this test</p>
+                                    </div>
+                                    <div class="tabs-content">
+                                        {% set outer_loop = loop %}
+                                        {% for test_name, test_data in candidate.test_results.items() %}
+                                        <div id="tab_{{ outer_loop.index0 }}_{{ test_name }}" class="tab-panel">
+                                            {% if test_data.plot %}
+                                            <div class="plot-container">
+                                                <img src="/plot/{{ test_data.plot }}" alt="{{ test_name }} plot" class="responsive-img" onerror="this.onerror=null; console.log('Failed to load image:', this.src);">
+                                            </div>
+                                            {% else %}
+                                            <div class="plot-container">
+                                                <p class="red-text">No plot available for this test</p>
+                                            </div>
+                                            {% endif %}
+                                            <div class="test-status">
+                                                <p>
+                                                    Status: 
+                                                    {% if test_data.passed %}
+                                                    <span class="green-text">Passed</span>
+                                                    {% else %}
+                                                    <span class="red-text">Failed</span>
+                                                    {% endif %}
+                                                </p>
+                                                {% if test_data.explanation %}
+                                                <div class="test-explanation">
+                                                    <h6>Explanation:</h6>
+                                                    <p>{{ test_data.explanation }}</p>
                                                 </div>
                                                 {% endif %}
-                                                <div class="test-status">
-                                                    <p>
-                                                        Status: 
-                                                        {% if test_data.passed %}
-                                                        <span class="green-text">Passed</span>
-                                                        {% else %}
-                                                        <span class="red-text">Failed</span>
-                                                        {% endif %}
-                                                    </p>
-                                                    {% if test_data.explanation %}
-                                                    <div class="test-explanation">
-                                                        <h6>Explanation:</h6>
-                                                        <p>{{ test_data.explanation }}</p>
-                                                    </div>
-                                                    {% endif %}
-                                                </div>
                                             </div>
-                                            {% endfor %}
                                         </div>
+                                        {% endfor %}
                                     </div>
-                                </li>
-                                {% endfor %}
-                            </ul>
-                        </div>
-                        {% endif %}
+                                </div>
+                            </li>
+                            {% endfor %}
+                        </ul>
                     </div>
+                    {% endif %}
                 </div>
-                {% endif %}
             </div>
+            {% endif %}
         </div>
     </div>
 

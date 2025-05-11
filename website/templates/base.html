@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <title>Exoplanet Search</title>
+    <title>Exoplanet Search{% block title %}{% endblock %}</title>
     <!-- Materialize CSS -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/materialize/1.0.0/css/materialize.min.css">
     <!-- Material Icons -->
@@ -23,24 +23,45 @@
         }
     </style>
     {% block styles %}{% endblock %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 </head>
 <body>
     <nav class="blue darken-3">
         <div class="nav-wrapper container">
             <a href="/" class="brand-logo">Exoplanet Search</a>
-            <ul class="right">
+            <a href="#" data-target="mobile-nav" class="sidenav-trigger"><i class="material-icons">menu</i></a>
+            <ul class="right hide-on-med-and-down">
                 {% if current_user.is_authenticated %}
-                    {% if current_user.is_admin %}
-                        <li><a href="/admin" class="waves-effect waves-light"><i class="material-icons left">dashboard</i>Admin Dashboard</a></li>
+                    {% if not current_user.is_admin %}
+                        <li><span class="white-text"><i class="material-icons left">timer</i>Remaining Requests: <span class="request-count">{{ current_user.free_requests }}</span></span></li>
                     {% endif %}
-                    <li><a href="/logout" class="waves-effect waves-light"><i class="material-icons left">exit_to_app</i>Logout</a></li>
+                    {% if current_user.is_admin %}
+                        <li><a href="{{ url_for('admin_dashboard') }}"><i class="material-icons left">dashboard</i>Admin</a></li>
+                    {% endif %}
+                    <li><a href="{{ url_for('logout') }}"><i class="material-icons left">exit_to_app</i>Logout</a></li>
                 {% else %}
-                    <li><a href="/login" class="waves-effect waves-light"><i class="material-icons left">login</i>Login</a></li>
-                    <li><a href="/register" class="waves-effect waves-light"><i class="material-icons left">person_add</i>Register</a></li>
+                    <li><a href="{{ url_for('login') }}"><i class="material-icons left">login</i>Login</a></li>
+                    <li><a href="{{ url_for('register') }}"><i class="material-icons left">person_add</i>Register</a></li>
                 {% endif %}
             </ul>
         </div>
     </nav>
+
+    <ul class="sidenav" id="mobile-nav">
+        {% if current_user.is_authenticated %}
+            {% if not current_user.is_admin %}
+                <li><div class="subheader"><i class="material-icons left">timer</i>Remaining Requests: <span class="request-count">{{ current_user.free_requests }}</span></div></li>
+            {% endif %}
+            {% if current_user.is_admin %}
+                <li><a href="{{ url_for('admin_dashboard') }}"><i class="material-icons left">dashboard</i>Admin</a></li>
+            {% endif %}
+            <li><a href="{{ url_for('logout') }}"><i class="material-icons left">exit_to_app</i>Logout</a></li>
+        {% else %}
+            <li><a href="{{ url_for('login') }}"><i class="material-icons left">login</i>Login</a></li>
+            <li><a href="{{ url_for('register') }}"><i class="material-icons left">person_add</i>Register</a></li>
+        {% endif %}
+    </ul>
 
     <main>
         <div class="container">
@@ -62,6 +83,83 @@
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     <!-- Materialize JS -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/materialize/1.0.0/js/materialize.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
+    <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // Initialize mobile nav
+            var elems = document.querySelectorAll('.sidenav');
+            M.Sidenav.init(elems);
+
+            // Function to update request count
+            function updateRequestCount() {
+                fetch('/get_request_count')
+                    .then(response => response.json())
+                    .then(data => {
+                        const requestCountElements = document.querySelectorAll('.request-count');
+                        requestCountElements.forEach(element => {
+                            element.textContent = data.free_requests;
+                        });
+
+                        // If requests are 0, disable the search button
+                        const searchButton = document.getElementById('searchButton');
+                        if (searchButton && data.free_requests !== 'unlimited' && data.free_requests <= 0) {
+                            searchButton.disabled = true;
+                            M.toast({html: 'You have no free requests remaining. Please contact admin for more.', classes: 'red'});
+                        }
+                    })
+                    .catch(error => console.error('Error fetching request count:', error));
+            }
+
+            // Check requests on page load
+            updateRequestCount();
+
+            // Update request count after form submission
+            const searchForm = document.getElementById('searchForm');
+            if (searchForm) {
+                searchForm.addEventListener('submit', async function(e) {
+                    e.preventDefault();
+
+                    // Check remaining requests before submitting
+                    const response = await fetch('/get_request_count');
+                    const data = await response.json();
+                    
+                    if (data.free_requests !== 'unlimited' && data.free_requests <= 0) {
+                        M.toast({html: 'You have no free requests remaining. Please contact admin for more.', classes: 'red'});
+                        return false;
+                    }
+
+                    // If we have requests, proceed with the original form submission
+                    const formData = new FormData(this);
+                    try {
+                        const response = await fetch('/', {
+                            method: 'POST',
+                            body: formData
+                        });
+
+                        if (!response.ok) {
+                            throw new Error(`HTTP error! status: ${response.status}`);
+                        }
+
+                        const html = await response.text();
+                        
+                        // Update the page content with the response
+                        document.querySelector('main').innerHTML = html;
+                        
+                        // Initialize Materialize components for new content
+                        M.AutoInit();
+                        
+                        // Update request count after successful submission
+                        setTimeout(updateRequestCount, 1000);
+
+                    } catch (error) {
+                        console.error('Error:', error);
+                        M.toast({html: 'Error submitting form: ' + error, classes: 'red'});
+                    }
+                });
+            }
+        });
+    </script>
     {% block scripts %}{% endblock %}
 </body>
 </html> 
