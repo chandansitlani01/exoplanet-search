@@ -9,7 +9,10 @@
     {% endif %}
 
     {% if error %}
-        <div class="alert alert-danger">{{ error }}</div>
+        <div class="alert alert-danger">
+            <i class="material-icons left">error</i>
+            {{ error }}
+        </div>
     {% endif %}
 
     <div class="row">
@@ -216,8 +219,8 @@
                                 <td>71</td>
                                 <td>0.49</td>
                                 <td>TESS-SPOC</td>
-                                <td>3</td>
-                                <td>Example of a multi-planet system with clear transit signals</td>
+                                <td>2</td>
+                                <td>Example of a single-planet system with clear transit signals</td>
                             </tr>
                             <tr class="example-row" data-planet-id="TIC 268301217" data-sector="5" data-r-star="1.07" data-author="TESS-SPOC" data-candidates="2">
                                 <td>TIC 268301217</td>
@@ -232,7 +235,7 @@
                                 <td>32</td>
                                 <td>0.8</td>
                                 <td>TESS-SPOC</td>
-                                <td>1</td>
+                                <td>3</td>
                                 <td>multi planet system</td>
                             </tr>
                         </tbody>
@@ -245,294 +248,69 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
 <script>
     document.addEventListener('DOMContentLoaded', function() {
         // Initialize Materialize components
         M.AutoInit();
 
-        // Initialize Socket.IO
-        const socket = io({
-            transports: ['websocket'],
-            upgrade: false,
-            reconnection: true,
-            reconnectionAttempts: Infinity,
-            reconnectionDelay: 1000,
-            reconnectionDelayMax: 5000,
-            timeout: 20000,
-            forceNew: true
-        });
-        
-        const progressContainer = document.getElementById('progress-container');
-        const progressMessages = document.getElementById('progress-messages');
-        const form = document.getElementById('searchForm');
-        const button = document.getElementById('searchButton');
-
-        // Socket.IO connection events
-        socket.on('connect', function() {
-            M.toast({html: 'Connected to server', classes: 'green'});
+        // Initialize tabs and collapsibles
+        const tabs = document.querySelectorAll('.tabs');
+        M.Tabs.init(tabs, {
+            swipeable: true,
+            responsiveThreshold: Infinity
         });
 
-        socket.on('disconnect', function(reason) {
-            M.toast({html: 'Disconnected from server: ' + reason, classes: 'red'});
-        });
-
-        socket.on('connect_error', function(error) {
-            M.toast({html: 'Connection error: ' + error, classes: 'red'});
-        });
-
-        socket.on('reconnect_attempt', function(attemptNumber) {
-            M.toast({html: 'Attempting to reconnect...', classes: 'orange'});
-        });
-
-        socket.on('reconnect', function(attemptNumber) {
-            M.toast({html: 'Reconnected to server', classes: 'green'});
-        });
-
-        socket.on('reconnect_error', function(error) {
-            M.toast({html: 'Reconnection error: ' + error, classes: 'red'});
-        });
-
-        socket.on('reconnect_failed', function() {
-            M.toast({html: 'Failed to reconnect to server', classes: 'red'});
-        });
-
-        // Handle form submission
-        form.addEventListener('submit', async function(event) {
-            event.preventDefault();
-            
-            if (!socket.connected) {
-                M.toast({html: 'Cannot start search - disconnected from server', classes: 'red'});
-                return;
-            }
-
-            try {
-                button.disabled = true;
-                button.innerHTML = 'Searching... <i class="material-icons right">hourglass_empty</i>';
-                progressContainer.style.display = 'block';
-                progressMessages.innerHTML = '';
-                
-                // Get form data
-                const formData = new FormData(this);
-                
-                // Submit form using fetch
-                const response = await fetch('/', {
-                    method: 'POST',
-                    body: formData
-                });
-
-                if (!response.ok) {
-                    throw new Error(`HTTP error! status: ${response.status}`);
-                }
-
-                const html = await response.text();
-                
-                // Check for error message in the response
-                const parser = new DOMParser();
-                const doc = parser.parseFromString(html, 'text/html');
-                const errorMessage = doc.querySelector('.error-message');
-                
-                if (errorMessage) {
-                    // If there's an error message, show it
-                    const currentError = document.querySelector('.error-message');
-                    if (currentError) {
-                        currentError.replaceWith(errorMessage);
-                    } else {
-                        form.insertBefore(errorMessage, form.firstChild);
-                    }
-                    // Scroll to error message
-                    errorMessage.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                    throw new Error(errorMessage.textContent.trim());
-                }
-
-                // Update the table section if it exists in the response
-                const newTable = doc.querySelector('.table-container');
-                const downloadLink = doc.querySelector('.download-btn');
-                
-                if (newTable) {
-                    const currentTable = document.querySelector('.table-container');
-                    if (currentTable) {
-                        currentTable.replaceWith(newTable);
-                        // Update download link
-                        const currentDownloadBtn = document.querySelector('.download-btn');
-                        if (currentDownloadBtn && downloadLink) {
-                            currentDownloadBtn.href = downloadLink.href;
-                        }
-                        // Update candidate details if they exist
-                        const candidateDetails = doc.querySelector('.candidate-details');
-                        if (candidateDetails) {
-                            const currentDetails = document.querySelector('.candidate-details');
-                            if (currentDetails) {
-                                currentDetails.replaceWith(candidateDetails);
-                            } else {
-                                const resultsDiv = document.querySelector('.results-section .col.s12');
-                                resultsDiv.appendChild(candidateDetails);
-                            }
-                            // Initialize Materialize components for new content
-                            const collapsible = document.querySelectorAll('.collapsible');
-                            M.Collapsible.init(collapsible, {
-                                accordion: false
+        const collapsibles = document.querySelectorAll('.collapsible');
+        M.Collapsible.init(collapsibles, {
+            accordion: false,
+            onOpenStart: function(el) {
+                setTimeout(() => {
+                    const tabs = el.querySelectorAll('.tabs');
+                    tabs.forEach(tab => {
+                        const instance = M.Tabs.init(tab, {});
+                        // Show first tab content
+                        const firstTab = tab.querySelector('.tab a');
+                        if (firstTab) {
+                            const targetId = firstTab.getAttribute('href').substring(1);
+                            const tabPanels = tab.closest('.collapsible-body').querySelectorAll('.tab-panel');
+                            tabPanels.forEach(panel => {
+                                panel.style.display = 'none';
                             });
-                            const tabs = document.querySelectorAll('.tabs');
-                            M.Tabs.init(tabs, {
-                                swipeable: true,
-                                responsiveThreshold: Infinity
-                            });
-                        }
-                    } else {
-                        const resultsDiv = document.createElement('div');
-                        resultsDiv.className = 'row results-section';
-                        resultsDiv.innerHTML = `
-                            <div class="col s12">
-                                <h5>Search Results for ${formData.get('planet_id')}</h5>
-                                ${downloadLink ? downloadLink.outerHTML : ''}
-                                <div class="table-container" style="overflow-x: auto;">
-                                    ${newTable.innerHTML}
-                                </div>
-                                ${doc.querySelector('.candidate-details') ? doc.querySelector('.candidate-details').outerHTML : ''}
-                            </div>
-                        `;
-                        // Insert after progress container instead of form
-                        progressContainer.parentNode.insertBefore(resultsDiv, progressContainer.nextSibling);
-                        // Initialize Materialize components for new content
-                        const collapsible = document.querySelectorAll('.collapsible');
-                        M.Collapsible.init(collapsible, {
-                            accordion: false
-                        });
-                        const tabs = document.querySelectorAll('.tabs');
-                        M.Tabs.init(tabs, {
-                            swipeable: true,
-                            responsiveThreshold: Infinity
-                        });
-                    }
-                }
-            } catch (error) {
-                M.toast({html: 'Error submitting form: ' + error, classes: 'red'});
-                button.disabled = false;
-                button.innerHTML = 'Search <i class="material-icons right">search</i>';
-                progressContainer.style.display = 'none';
-            }
-        });
-
-        // Handle progress updates
-        socket.on('progress_update', function(data) {
-            console.log('Progress update received:', data); // Debug log
-            
-            // Mark previous messages as done
-            const previousMessages = progressMessages.querySelectorAll('.progress-message:not(.done)');
-            previousMessages.forEach(msg => {
-                msg.classList.add('done');
-                msg.classList.add('success');
-                const text = msg.textContent;
-                msg.textContent = text + ' ✓ Done';
-            });
-
-            // Add new message
-            const messageDiv = document.createElement('div');
-            messageDiv.className = `progress-message ${data.status}`;
-            messageDiv.textContent = data.message;
-            progressMessages.appendChild(messageDiv);
-            progressMessages.scrollTop = progressMessages.scrollHeight;
-
-            if (data.status === 'success' || data.status === 'error') {
-                button.disabled = false;
-                button.innerHTML = 'Search <i class="material-icons right">search</i>';
-                // Hide progress bar but keep messages visible
-                const progressBar = progressContainer.querySelector('.progress');
-                if (progressBar) {
-                    progressBar.style.display = 'none';
-                }
-                if (data.status === 'error') {
-                    progressContainer.style.display = 'none';
-                }
-            }
-        });
-
-        // Function to reinitialize tabs after content changes
-        function reinitializeTabs() {
-            const tabs = document.querySelectorAll('.tabs');
-            tabs.forEach(tab => {
-                const instance = M.Tabs.getInstance(tab);
-                if (instance) {
-                    instance.destroy();
-                }
-                M.Tabs.init(tab, {
-                    swipeable: true,
-                    responsiveThreshold: Infinity
-                });
-            });
-        }
-
-        // Reinitialize tabs when a collapsible is opened
-        document.addEventListener('DOMContentLoaded', function() {
-            const collapsibles = document.querySelectorAll('.collapsible');
-            collapsibles.forEach(collapsible => {
-                collapsible.addEventListener('expand', function() {
-                    setTimeout(reinitializeTabs, 100); // Small delay to ensure content is loaded
-                });
-            });
-        });
-
-        // Initialize tabs on page load
-        document.addEventListener('DOMContentLoaded', function() {
-            reinitializeTabs();
-        });
-
-        // Initialize Materialize components
-        document.addEventListener('DOMContentLoaded', function() {
-            // Initialize collapsible
-            var collapsibles = document.querySelectorAll('.collapsible');
-            M.Collapsible.init(collapsibles, {
-                accordion: false,
-                onOpenStart: function(el) {
-                    setTimeout(() => {
-                        const tabs = el.querySelectorAll('.tabs');
-                        tabs.forEach(tab => {
-                            const instance = M.Tabs.init(tab, {});
-                            // Show first tab content
-                            const firstTab = tab.querySelector('.tab a');
-                            if (firstTab) {
-                                const targetId = firstTab.getAttribute('href').substring(1);
-                                const tabPanels = tab.closest('.collapsible-body').querySelectorAll('.tab-panel');
-                                tabPanels.forEach(panel => {
-                                    panel.style.display = 'none';
-                                });
-                                const targetPanel = document.getElementById(targetId);
-                                if (targetPanel) {
-                                    targetPanel.style.display = 'block';
-                                }
+                            const targetPanel = document.getElementById(targetId);
+                            if (targetPanel) {
+                                targetPanel.style.display = 'block';
                             }
-                        });
-                    }, 0);
-                }
-            });
+                        }
+                    });
+                }, 0);
+            }
+        });
 
-            // Handle tab clicks
-            document.addEventListener('click', function(e) {
-                if (e.target.closest('.tab a')) {
-                    e.preventDefault();
-                    const tabLink = e.target.closest('.tab a');
-                    const targetId = tabLink.getAttribute('href').substring(1);
-                    const tabsContainer = tabLink.closest('.tabs');
-                    const collapsibleBody = tabsContainer.closest('.collapsible-body');
-                    
-                    // Update active tab
-                    tabsContainer.querySelectorAll('.tab a').forEach(a => {
-                        a.classList.remove('active');
-                    });
-                    tabLink.classList.add('active');
-                    
-                    // Show selected panel
-                    const tabPanels = collapsibleBody.querySelectorAll('.tab-panel');
-                    tabPanels.forEach(panel => {
-                        panel.style.display = 'none';
-                    });
-                    const targetPanel = document.getElementById(targetId);
-                    if (targetPanel) {
-                        targetPanel.style.display = 'block';
-                    }
+        // Handle tab clicks
+        document.addEventListener('click', function(e) {
+            if (e.target.closest('.tab a')) {
+                e.preventDefault();
+                const tabLink = e.target.closest('.tab a');
+                const targetId = tabLink.getAttribute('href').substring(1);
+                const tabsContainer = tabLink.closest('.tabs');
+                const collapsibleBody = tabsContainer.closest('.collapsible-body');
+                
+                // Update active tab
+                tabsContainer.querySelectorAll('.tab a').forEach(a => {
+                    a.classList.remove('active');
+                });
+                tabLink.classList.add('active');
+                
+                // Show selected panel
+                const tabPanels = collapsibleBody.querySelectorAll('.tab-panel');
+                tabPanels.forEach(panel => {
+                    panel.style.display = 'none';
+                });
+                const targetPanel = document.getElementById(targetId);
+                if (targetPanel) {
+                    targetPanel.style.display = 'block';
                 }
-            });
+            }
         });
 
         // Handle example parameter table clicks
@@ -548,6 +326,180 @@
                 M.updateTextFields();
             });
         });
+
+        // Get form elements
+        const form = document.getElementById('searchForm');
+        const button = document.getElementById('searchButton');
+        const progressContainer = document.getElementById('progress-container');
+        const progressMessages = document.getElementById('progress-messages');
+
+        // Handle form submission
+        if (form) {
+            form.addEventListener('submit', async function(event) {
+                event.preventDefault();
+                
+                if (!window.socket || !window.socket.connected) {
+                    M.toast({html: 'Cannot start search - disconnected from server', classes: 'red'});
+                    return;
+                }
+
+                try {
+                    button.disabled = true;
+                    button.innerHTML = 'Searching... <i class="material-icons right">hourglass_empty</i>';
+                    progressContainer.style.display = 'block';
+                    progressMessages.innerHTML = '';
+                    
+                    // Get form data
+                    const formData = new FormData(this);
+                    
+                    // Submit form using fetch
+                    const response = await fetch('/', {
+                        method: 'POST',
+                        body: formData
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+
+                    const html = await response.text();
+                    
+                    // Check for error message in the response
+                    const parser = new DOMParser();
+                    const doc = parser.parseFromString(html, 'text/html');
+                    const errorMessage = doc.querySelector('.alert.alert-danger');
+                    
+                    if (errorMessage) {
+                        // If there's an error message, show it
+                        const currentError = document.querySelector('.alert.alert-danger');
+                        if (currentError) {
+                            currentError.replaceWith(errorMessage);
+                        } else {
+                            // Insert error before the form, not at the top of container
+                            const searchForm = document.getElementById('searchForm');
+                            searchForm.parentNode.insertBefore(errorMessage, searchForm);
+                        }
+                        // Reset button and hide progress
+                        button.disabled = false;
+                        button.innerHTML = 'Search <i class="material-icons right">search</i>';
+                        progressContainer.style.display = 'none';
+                        // Scroll to error message
+                        errorMessage.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        throw new Error(errorMessage.textContent.trim());
+                    }
+
+                    // Update request count after successful search
+                    fetch('/get_request_count')
+                        .then(response => response.json())
+                        .then(data => {
+                            const requestCountElements = document.querySelectorAll('.request-count');
+                            requestCountElements.forEach(element => {
+                                element.textContent = data.free_requests;
+                            });
+                        })
+                        .catch(error => console.error('Error updating request count:', error));
+
+                    // Update the table section if it exists in the response
+                    const newTable = doc.querySelector('.table-container');
+                    const downloadLink = doc.querySelector('.download-btn');
+                    
+                    if (newTable) {
+                        const currentTable = document.querySelector('.table-container');
+                        if (currentTable) {
+                            currentTable.replaceWith(newTable);
+                            // Update download link
+                            const currentDownloadBtn = document.querySelector('.download-btn');
+                            if (currentDownloadBtn && downloadLink) {
+                                currentDownloadBtn.href = downloadLink.href;
+                            }
+                            // Update candidate details if they exist
+                            const candidateDetails = doc.querySelector('.candidate-details');
+                            if (candidateDetails) {
+                                const currentDetails = document.querySelector('.candidate-details');
+                                if (currentDetails) {
+                                    currentDetails.replaceWith(candidateDetails);
+                                } else {
+                                    const resultsDiv = document.querySelector('.results-section .col.s12');
+                                    resultsDiv.appendChild(candidateDetails);
+                                }
+                                // Initialize Materialize components for new content
+                                M.Collapsible.init(document.querySelectorAll('.collapsible'), {
+                                    accordion: false
+                                });
+                                M.Tabs.init(document.querySelectorAll('.tabs'), {
+                                    swipeable: true,
+                                    responsiveThreshold: Infinity
+                                });
+                            }
+                        } else {
+                            const resultsDiv = document.createElement('div');
+                            resultsDiv.className = 'row results-section';
+                            resultsDiv.innerHTML = `
+                                <div class="col s12">
+                                    <h5>Search Results for ${formData.get('planet_id')}</h5>
+                                    ${downloadLink ? downloadLink.outerHTML : ''}
+                                    <div class="table-container" style="overflow-x: auto;">
+                                        ${newTable.innerHTML}
+                                    </div>
+                                    ${doc.querySelector('.candidate-details') ? doc.querySelector('.candidate-details').outerHTML : ''}
+                                </div>
+                            `;
+                            // Insert after progress container instead of form
+                            progressContainer.parentNode.insertBefore(resultsDiv, progressContainer.nextSibling);
+                            // Initialize Materialize components for new content
+                            M.Collapsible.init(document.querySelectorAll('.collapsible'), {
+                                accordion: false
+                            });
+                            M.Tabs.init(document.querySelectorAll('.tabs'), {
+                                swipeable: true,
+                                responsiveThreshold: Infinity
+                            });
+                        }
+                    }
+                } catch (error) {
+                    M.toast({html: 'Error submitting form: ' + error, classes: 'red'});
+                    button.disabled = false;
+                    button.innerHTML = 'Search <i class="material-icons right">search</i>';
+                    progressContainer.style.display = 'none';
+                }
+            });
+        }
+
+        // Handle progress updates from socket
+        if (window.socket) {
+            window.socket.on('progress_update', function(data) {
+                console.log('Progress update received:', data);
+                
+                // Mark previous messages as done
+                const previousMessages = progressMessages.querySelectorAll('.progress-message:not(.done)');
+                previousMessages.forEach(msg => {
+                    msg.classList.add('done');
+                    msg.classList.add('success');
+                    const text = msg.textContent;
+                    msg.textContent = text + ' ✓ Done';
+                });
+
+                // Add new message
+                const messageDiv = document.createElement('div');
+                messageDiv.className = `progress-message ${data.status}`;
+                messageDiv.textContent = data.message;
+                progressMessages.appendChild(messageDiv);
+                progressMessages.scrollTop = progressMessages.scrollHeight;
+
+                if (data.status === 'success' || data.status === 'error') {
+                    button.disabled = false;
+                    button.innerHTML = 'Search <i class="material-icons right">search</i>';
+                    // Hide progress bar but keep messages visible
+                    const progressBar = progressContainer.querySelector('.progress');
+                    if (progressBar) {
+                        progressBar.style.display = 'none';
+                    }
+                    if (data.status === 'error') {
+                        progressContainer.style.display = 'none';
+                    }
+                }
+            });
+        }
     });
 </script>
 
@@ -557,6 +509,22 @@
         flex-wrap: wrap;
         gap: 1rem;
         margin: 1rem 0;
+    }
+    .alert {
+        padding: 1rem;
+        margin: 1rem 0;
+        border-radius: 4px;
+        font-weight: 500;
+    }
+    .alert-danger {
+        background-color: #ffebee;
+        color: #c62828;
+        border-left: 4px solid #c62828;
+    }
+    .alert-info {
+        background-color: #e3f2fd;
+        color: #0d47a1;
+        border-left: 4px solid #0d47a1;
     }
     .test-option {
         margin-right: 1rem;

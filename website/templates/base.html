@@ -83,13 +83,54 @@
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     <!-- Materialize JS -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/materialize/1.0.0/js/materialize.min.js"></script>
+    <!-- Socket.IO -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
-    <script src="{{ url_for('static', filename='js/script.js') }}"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function() {
             // Initialize mobile nav
             var elems = document.querySelectorAll('.sidenav');
             M.Sidenav.init(elems);
+
+            // Initialize Socket.IO
+            window.socket = io({
+                transports: ['websocket'],
+                upgrade: false,
+                reconnection: true,
+                reconnectionAttempts: Infinity,
+                reconnectionDelay: 1000,
+                reconnectionDelayMax: 5000,
+                timeout: 20000,
+                forceNew: true
+            });
+
+            // Socket.IO connection events
+            window.socket.on('connect', function() {
+                M.toast({html: 'Connected to server', classes: 'green'});
+            });
+
+            window.socket.on('disconnect', function(reason) {
+                M.toast({html: 'Disconnected from server: ' + reason, classes: 'red'});
+            });
+
+            window.socket.on('connect_error', function(error) {
+                M.toast({html: 'Connection error: ' + error, classes: 'red'});
+            });
+
+            window.socket.on('reconnect_attempt', function(attemptNumber) {
+                M.toast({html: 'Attempting to reconnect...', classes: 'orange'});
+            });
+
+            window.socket.on('reconnect', function(attemptNumber) {
+                M.toast({html: 'Reconnected to server', classes: 'green'});
+            });
+
+            window.socket.on('reconnect_error', function(error) {
+                M.toast({html: 'Reconnection error: ' + error, classes: 'red'});
+            });
+
+            window.socket.on('reconnect_failed', function() {
+                M.toast({html: 'Failed to reconnect to server', classes: 'red'});
+            });
 
             // Function to update request count
             function updateRequestCount() {
@@ -113,51 +154,6 @@
 
             // Check requests on page load
             updateRequestCount();
-
-            // Update request count after form submission
-            const searchForm = document.getElementById('searchForm');
-            if (searchForm) {
-                searchForm.addEventListener('submit', async function(e) {
-                    e.preventDefault();
-
-                    // Check remaining requests before submitting
-                    const response = await fetch('/get_request_count');
-                    const data = await response.json();
-                    
-                    if (data.free_requests !== 'unlimited' && data.free_requests <= 0) {
-                        M.toast({html: 'You have no free requests remaining. Please contact admin for more.', classes: 'red'});
-                        return false;
-                    }
-
-                    // If we have requests, proceed with the original form submission
-                    const formData = new FormData(this);
-                    try {
-                        const response = await fetch('/', {
-                            method: 'POST',
-                            body: formData
-                        });
-
-                        if (!response.ok) {
-                            throw new Error(`HTTP error! status: ${response.status}`);
-                        }
-
-                        const html = await response.text();
-                        
-                        // Update the page content with the response
-                        document.querySelector('main').innerHTML = html;
-                        
-                        // Initialize Materialize components for new content
-                        M.AutoInit();
-                        
-                        // Update request count after successful submission
-                        setTimeout(updateRequestCount, 1000);
-
-                    } catch (error) {
-                        console.error('Error:', error);
-                        M.toast({html: 'Error submitting form: ' + error, classes: 'red'});
-                    }
-                });
-            }
         });
     </script>
     {% block scripts %}{% endblock %}

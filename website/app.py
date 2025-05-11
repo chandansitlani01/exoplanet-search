@@ -174,6 +174,9 @@ def run_exoplanet_search(planet_id, author, sector, r_star, candidates, tests_to
         emit_progress('Classifying and summarizing results...', 'info')
         socketio.sleep(0.1)
         results = exoplanet_search.classify_and_summarize()
+        if len(results) == 0:
+            emit_progress(f"No Candidates found in {planet_id} please try different ID / sector or contact {ADMIN_EMAIL} for support")
+            return None, f"No Candidates found in {planet_id} please try different ID / sector or contact {ADMIN_EMAIL} for support", None
         
         # Count initial candidates and high-scoring candidates
         num_initial = len(results)
@@ -200,6 +203,9 @@ def run_exoplanet_search(planet_id, author, sector, r_star, candidates, tests_to
         print(f"Total results before filtering: {len(results)}")  # Debug log
         #filtered_data = [d for d in results if not d["is_fp"]]
         df = pd.read_json(json.dumps(results))  # Use all results instead of filtered_data
+        if len(df) == 0:
+            emit_progress(f"No Candidates found in {planet_id} please try different ID / sector or contact {ADMIN_EMAIL} for support")
+            return None, f"No Candidates found in {planet_id} please try different ID / sector or contact {ADMIN_EMAIL} for support", None
         df = df.sort_values("period")
         df["duplicate"] = 0
         
@@ -311,7 +317,16 @@ def index():
         output_path, error, candidate_details = run_exoplanet_search(planet_id, author, sector, r_star, candidates, tests_to_run)
         
         if error:
-            return render_template('index.html', error=error)
+            # Return the error template with all form values preserved
+            return render_template('index.html', 
+                                error=error,
+                                planet_id=planet_id,
+                                sector=sector,
+                                r_star=r_star,
+                                author=author,
+                                candidates=candidates,
+                                show_false_positives=show_false_positives,
+                                show_duplicates=show_duplicates)
 
         # Decrement free requests if not admin
         if not current_user.is_admin:
