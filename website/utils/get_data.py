@@ -110,7 +110,7 @@ def plot_pixel_level_LC(tpf, transit_time, ql = False):
         oot = (abs(T0-t) < 0.5) * (abs(T0-t) < 0.3)  # create a mask of the out of transit times
         
 
-        fig, ax = plt.subplots(arrshape[1], arrshape[2], sharex = True, sharey = False, gridspec_kw={'hspace': 0 ,'wspace': 0}, figsize=(5.5,5.5))
+        fig, ax = plt.subplots(arrshape[1], arrshape[2], sharex = True, sharey = False, gridspec_kw={'hspace': 0 ,'wspace': 0}, figsize=(6,6))
 
         plt.tight_layout()
 
@@ -156,7 +156,7 @@ def plot_pixel_level_LC(tpf, transit_time, ql = False):
 
                 
                 # create a mask that only looks at the times cut around the transit-event
-                timemask = (time_binned < peak+2) & (time_binned > peak-2)
+                timemask = (time_binned < peak+1.2) & (time_binned > peak-1.2)
 
                 time_binned = time_binned[timemask]
                 flux_binned = flux_binned[timemask]
@@ -172,20 +172,20 @@ def plot_pixel_level_LC(tpf, transit_time, ql = False):
                 if simplebkg == True:
                     ax[ii, j].set_facecolor(color = 'k')
                     linecolor = 'w'
-                    transitcolor = 'gold'
+                    transitcolor = 'white'
                 else:
                     ax[ii, j].set_facecolor(color = color[int(bkg[ii,j])-int(np.nanmin(bkg))])
 
                     if int(bkg[ii,j])-abs(int(np.nanmin(bkg))) > ((np.nanmax(bkg))-abs(int(np.nanmin(bkg))))/2:
                         linecolor = 'k'
-                        transitcolor = 'orangered'
+                        transitcolor = 'white'
                     else:
                         linecolor = 'w'
-                        transitcolor = 'gold'
+                        transitcolor = 'white'
 
 
-                ax[ii, j].plot(time_binned,flux_binned, color = linecolor, marker = '.', markersize=1, lw = 0)
-                ax[ii, j].plot(time_binned[intr],flux_binned[intr], color = transitcolor, marker = '.', markersize=1, lw = 0)
+                ax[ii, j].plot(time_binned,flux_binned, color = linecolor, marker = '.', markersize=2, lw = 0)
+                ax[ii, j].plot(time_binned[intr],flux_binned[intr], color = transitcolor, marker = '.', markersize=2, lw = 0)
 
                 # get rid of ticks and ticklabels
                 ax[ii,j].set_yticklabels([])
