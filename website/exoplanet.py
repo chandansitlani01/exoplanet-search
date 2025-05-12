@@ -108,7 +108,11 @@ class FalsePositiveChecker():
                     with open(data_json, "r") as f:
                         mission_data = json.load(f)
                         logging.info("Downloading TPF Data")
-                        search_result_tpf = lk.search_targetpixelfile(mission_data["id"], author=mission_data["author"], sector=mission_data["sector"])
+                        search_result_tpf = lk.search_targetpixelfile(mission_data["id"], author=mission_data["author"])
+                        if mission_data["sector"]:
+                            search_result_tpf = lk.search_targetpixelfile(mission_data["id"], author=mission_data["author"], sector=mission_data["sector"])
+                        else:
+                            search_result_tpf = search_result_tpf[np.where(search_result_tpf.table["mission"] == mission_data["mission"])[0]]
                         logging.info(f"Found {len(search_result_tpf)} points")
                         tpf_data = search_result_tpf[np.where(search_result_tpf.table["year"] == mission_data["year"])]
                         logging.info(f"Points after filtering : {len(tpf_data)}")
@@ -117,6 +121,7 @@ class FalsePositiveChecker():
                 o = plot_fp_curves(lc, tpf, d["epoch_time"], d["period"], d["period"] * 0.6, d["candidate_dir"])
             except Exception as e:
                 logging.info(f"Error in plotting fp curves for {d["candidate"]}")
+                logging.info(e)
                 d["score"] = -1
                 continue
         
@@ -128,7 +133,7 @@ class FalsePositiveChecker():
         return json.loads(self.clean_output(result))
     
     def check_pixel_level_lc(self, image_path):
-        prompt = "Following is a image of a pixel level light curve, each cell is a timeseries data of a lightcurve. Check the image and view individual cells and tell whether there are clear dips or straight lines in any cells apart from the yellow or green colored center cells\n also classify it as asteroid or nearby eclipsing star, if there are clear dips or are T shaped cells other that green or yellow colored center cells it is a nearby eclipsing star\n and if there are straight lines in some group of cells or large spikes, it is an asteroid ignore if there are straight lines in some cells not in a continuous group\n always return the result in following json loadable format\n {\"explanation\" : <your_explanation>, \"asteroid_or_another_star_present\" : <True or False according to if there is a steroid or a nearby eclipsing star present as described above>, \"classification\" : <asteroid or nearby_star epending on if there is a asteroid or nearby star if there is none return exoplanet>, \"score\" : <score of asteroid or nearby star return 10 if the dip for nearby star or the spike of asteroid is significant and clear in the cells other than green and yellow center cells return 0 if there are no asteroids or nearby eclipsing stars>}"
+        prompt = "Following is a image of a pixel level light curve, each cell is a timeseries data of a lightcurve. Check the image and view individual cells and tell whether there are clear dips or straight lines in any cells apart from the yellow or green colored center cells\n also classify it as asteroid or nearby eclipsing star, if there are clear dips or are T shaped cells other that green or yellow colored center cells it is a nearby eclipsing star\n and if there are straight lines in some group of cells or large spikes, it is an asteroid ignore if there are straight lines in some cells not in a continuous group\n always return the result in following json loadable format\n {\"explanation\" : <your_explanation>, \"asteroid_or_another_star_present\" : <True or False according to if there is an asteroid or a nearby eclipsing star present as described above>, \"classification\" : <asteroid or nearby_star epending on if there is a asteroid or nearby star if there is none return exoplanet>, \"score\" : <score of asteroid or nearby star return 10 if the dip or the t shape for nearby star or the spike of asteroid is significant and clear in the cells other than green and yellow center cells return 0 if there are no asteroids or nearby eclipsing stars>}"
         result = call_openai_api(image_path, prompt)
         return json.loads(self.clean_output(result))
     
@@ -143,7 +148,7 @@ class FalsePositiveChecker():
         return json.loads(self.clean_output(result))
     
     def check_in_out_transit(self, image_path):
-        prompt = "There are 3 plots in the image left is in transit, center is out transit and right is difference, check the plots and verify if the most bright cell in all the images is at the same position and all other cells are lower value. also return a explanation of your\n answer and if you see a band of low brightness or high brightness cells it is an asteroid and mark the answer as different positions as true  \n always return the result in following json loadable format\n {\"explanation\" : <your_explanation>, \"cells_in_different_position\" : <True or False according to if the brightest cell of each plot is in same or different position in each plot as described above mark true if you find an asteroid as told above>, \"score\" : <score of the change in position of the brightest point return 10 if the points are significntly way in the plots return 0 if they are in the asme position return 0 if you find an asteroid>}"
+        prompt = "There are 3 plots in the image left is in transit, center is out transit and right is difference, check the plots and verify if the most bright cell in all the images is at the exact same position and all other cells are lower value. Do not compare the absolute flux values also return a explanation of your answer \n and if you see a continuous band of low brightness or high brightness cells it is an asteroid and mark the answer as different positions as true  \n always return the result in following json loadable format\n {\"explanation\" : <your_explanation>, \"cells_in_different_position\" : <True or False according to if the brightest cell of each plot is in same or different position in each plot as described above mark true if you find an asteroid as told above>, \"score\" : <score of the change in position of the brightest point return 10 if the points are significantly away in the plots return 0 if they are in the same position return 10 if you find an asteroid>}"
         result = call_openai_api(image_path, prompt)
         return json.loads(self.clean_output(result))
     
