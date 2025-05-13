@@ -25,6 +25,7 @@ def call_openai_api(image_path, prompt):
     completion = client.chat.completions.create(
     model="openai/gpt-4.1-mini",
     max_tokens = 200,
+    temperature = 0,
     messages=[
         {
         "role": "user",
