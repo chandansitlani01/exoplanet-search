@@ -348,6 +348,12 @@
                     button.innerHTML = 'Searching... <i class="material-icons right">hourglass_empty</i>';
                     progressContainer.style.display = 'block';
                     progressMessages.innerHTML = '';
+
+                    const oldResults = document.querySelector('.results-section');
+                    if (oldResults) oldResults.remove();
+
+                    const oldError = document.querySelector('.alert.alert-danger');
+                    if (oldError) oldError.remove();
                     
                     // Get form data
                     const formData = new FormData(this);
